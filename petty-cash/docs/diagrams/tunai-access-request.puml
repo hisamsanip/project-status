@@ -1,0 +1,45 @@
+@startuml
+title Tunai: new team member access
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #555555
+skinparam ArrowFontSize 11
+skinparam activity {
+  BackgroundColor #F3F7F6
+  BorderColor #0F6B5C
+  DiamondBackgroundColor #FFF1D6
+  DiamondBorderColor #B86E00
+}
+skinparam swimlane {
+  TitleFontSize 12
+  BorderColor #9DB5AE
+}
+skinparam activity {
+  BackgroundColor<<success>> #DDF4E7
+  BackgroundColor<<error>> #FFE9E9
+  BorderColor<<error>> #B3261E
+}
+
+|New team member|
+start
+:Request access\nname, email, password;
+|Tunai (app + Supabase)|
+:Account created as **pending**\ncannot see or upload claims;
+|Administrator|
+:Open Manage > People,\nsee who is waiting;
+if (Approve?) then (yes)
+  :Choose a role:\nstaff, finance or admin;
+  |Tunai (app + Supabase)|
+  :Role saved, action logged; <<success>>
+  |New team member|
+  :Can now upload claims; <<success>>
+else (no)
+  |Administrator|
+  :Reject the request;
+  |Tunai (app + Supabase)|
+  :Account removed; <<error>>
+endif
+stop
+@enduml

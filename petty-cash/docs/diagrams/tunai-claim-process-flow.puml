@@ -1,0 +1,69 @@
+@startuml
+title Tunai: petty cash claim, voucher to Excel book and Seha
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #555555
+skinparam ArrowFontSize 11
+skinparam activity {
+  BackgroundColor #F3F7F6
+  BorderColor #0F6B5C
+  DiamondBackgroundColor #FFF1D6
+  DiamondBorderColor #B86E00
+}
+skinparam swimlane {
+  TitleFontSize 12
+  BorderColor #9DB5AE
+}
+skinparam activity {
+  BackgroundColor<<success>> #DDF4E7
+  BackgroundColor<<error>> #FFE9E9
+  BackgroundColor<<warn>> #FFF1D6
+  BorderColor<<error>> #B3261E
+}
+
+|Team member|
+start
+:Sign in to Tunai;
+:Upload voucher\n(PDF or photo);
+|Tunai (app + Supabase)|
+:Save file in private storage;
+:**extract-voucher**\nClaude reads date, P.C.V.,\nshop, amount, purpose;
+|Team member|
+repeat
+  :Check every field,\nenter the approver;
+  |Tunai (app + Supabase)|
+  :Check the rules:\n• max RM 250 per claim\n• receipt attached\n• claimant ≠ approver\n• within cash left;
+  backward:Fix the highlighted items;
+repeat while (Any problem?) is (yes) not (no)
+:**submit-claim** > **post_claim**\nOne safe step: locks balance,\nrefuses a repeated P.C.V.;
+if (Refused by\nthe database?) then (yes)
+  |Team member|
+  :Sees the reason\n(e.g. not enough cash:\nask Finance for a top-up); <<error>>
+  stop
+else (no)
+  |Power Automate / SharePoint|
+  :Receive claim\n(secret key checked);
+  :File voucher in\nProcessed / yyyy-mm;
+  :Add row to **PCV Log**\nStatus = Approved;
+  :**PCB Book (Auto)**\nshows new balance;
+  |Tunai (app + Supabase)|
+  if (Flow answered OK?) then (yes)
+    :Entry = **Synced**; <<success>>
+  else (no)
+    :Entry = **Sync pending**\nClaim stays posted.\nFinance retries later; <<error>>
+  endif
+  :Create page in Notion\n**Seha Inbox**\n(amount + balance after);
+  if (Cash below RM 1,000?) then (yes)
+    :Tick **Low balance**; <<warn>>
+  else (no)
+  endif
+  |Seha|
+  :Read new pages, report\nclaims and balance\nto En Hisam;
+  :Mark page **Done**;
+  |Team member|
+  :Sees "Claim posted"\nand the new balance;
+  stop
+endif
+@enduml
