@@ -1,0 +1,56 @@
+import React from 'react';
+import { Home, FilePlus2, List, Settings, LogOut, Inbox } from 'lucide-react';
+import { COLORS as C } from '../lib/colors.js';
+import { isDemo } from '../lib/backend.js';
+
+export default function Layout({ user, page, go, onSignOut, isMgr, children }) {
+  const tabs = [
+    { id: 'home', label: 'Home', Icon: Home },
+    { id: 'new', label: 'New claim', Icon: FilePlus2 },
+    { id: 'claims', label: 'Claims', Icon: List },
+    ...(isMgr ? [{ id: 'settings', label: 'Manage', Icon: Settings }] : []),
+    ...(isDemo ? [{ id: 'outbox', label: 'Outbox', Icon: Inbox }] : []),
+  ];
+  return (
+    <div style={{ minHeight: '100vh', paddingBottom: 84 }}>
+      {isDemo && (
+        <div style={{ background: C.amberSoft, color: C.amber, padding: '8px 16px', fontSize: 13, fontWeight: 600, textAlign: 'center' }}>
+          Test mode. Nothing here is sent to SharePoint, Notion or email. Open “Outbox” to see what would have been sent.
+        </div>
+      )}
+      <header style={{ background: C.card, borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 5 }}>
+        <div style={{ maxWidth: 1040, margin: '0 auto', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 16 }}>
+          <button onClick={() => go('home')} aria-label="Tunai home" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left' }}>
+            <div style={{ fontFamily: 'Bricolage Grotesque', fontWeight: 700, fontSize: 22, color: C.brand }}>Tunai</div>
+            <div style={{ fontSize: 11, color: C.ink2, marginTop: -2 }}>Petty cash claims · PFMSB</div>
+          </button>
+          <nav className="hide-sm" aria-label="Main" style={{ display: 'flex', gap: 4, marginLeft: 12, flex: 1 }}>
+            {tabs.map(({ id, label, Icon }) => (
+              <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}
+                style={{ minHeight: 40, padding: '0 14px', borderRadius: 10, border: 0, display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600,
+                  background: page === id ? C.brandSoft : 'transparent', color: page === id ? C.brand2 : C.ink2 }}>
+                <Icon size={16} aria-hidden />{label}
+              </button>
+            ))}
+          </nav>
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="hide-sm" style={{ textAlign: 'right', fontSize: 13 }}>
+              <div style={{ fontWeight: 600 }}>{user.full_name}</div><div style={{ color: C.ink2, textTransform: 'capitalize' }}>{user.role}</div>
+            </div>
+            <button onClick={onSignOut} aria-label="Sign out" style={{ minWidth: 44, minHeight: 44, borderRadius: 12, border: `1px solid ${C.line}`, background: 'transparent', display: 'grid', placeItems: 'center' }}><LogOut size={18} /></button>
+          </div>
+        </div>
+      </header>
+      <main style={{ maxWidth: 1040, margin: '0 auto', padding: 16 }}>{children}</main>
+      <nav aria-label="Main (phone)" className="tabbar" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, background: C.card, borderTop: `1px solid ${C.line}`, display: 'flex', paddingBottom: 'env(safe-area-inset-bottom)', zIndex: 6 }}>
+        {tabs.map(({ id, label, Icon }) => (
+          <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}
+            style={{ flex: 1, minHeight: 60, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontSize: 11, fontWeight: 600, color: page === id ? C.brand : C.ink2 }}>
+            <Icon size={20} aria-hidden />{label}
+          </button>
+        ))}
+      </nav>
+      <style>{`@media (min-width:641px){.tabbar{display:none!important}}`}</style>
+    </div>
+  );
+}
