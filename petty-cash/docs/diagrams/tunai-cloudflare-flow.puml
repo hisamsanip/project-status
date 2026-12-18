@@ -1,0 +1,72 @@
+@startuml
+title Tunai on Cloudflare (proposed): petty cash request flow
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #475569
+skinparam ArrowFontSize 11
+skinparam activity {
+  BackgroundColor #F1F5FB
+  BorderColor #1E40AF
+  DiamondBackgroundColor #FEF0DC
+  DiamondBorderColor #A3470A
+  BackgroundColor<<manual>> #FEF0DC
+  BorderColor<<manual>> #A3470A
+  BackgroundColor<<ok>> #DCFCE7
+  BorderColor<<ok>> #166534
+  BackgroundColor<<bad>> #FDE8E8
+  BorderColor<<bad>> #B91C1C
+}
+skinparam swimlane {
+  TitleFontSize 12
+  BorderColor #94A3B8
+}
+
+|Requestor|
+start
+:Sign in\n(Cloudflare Access, email one-time code);
+:Upload receipts;
+|Tunai on Cloudflare|
+:**Worker API** stores files in **R2**\nClaude reads amount, date, payee;
+|Requestor|
+:Check the filled-in PCRF,\nchoose the approver;
+:Click **Send for approval**\n(signature was drawn once in Profile);
+|Tunai on Cloudflare|
+:Worker checks the rules:\nprofile complete, approver is an Approver,\nreceipts up to RM 250 each,\nsaved signature exists;
+:Create **PCRF-nnnnn** in **D1**\nlock requestor signature (signed on the server)\nemail approver via Resend; <<ok>>
+|Approver|
+:Open the request under **Approvals**;
+if (Decision?) then (reject)
+  :Give a reason;
+  |Tunai on Cloudflare|
+  :Status = **Rejected**, kept on record\nemail requestor; <<bad>>
+  |Requestor|
+  :Send a new linked copy;
+  stop
+else (approve)
+  |Approver|
+  :Click **Approve and sign**\n(saved signature, no drawing);
+  |Tunai on Cloudflare|
+  :Lock approver signature\nStatus = **Approved**\nemail requestor; <<ok>>
+  :**PDF Worker** builds the approval pack\n(signed PCRF + receipts), saves to R2;
+  :Power Automate files it in SharePoint\nPetty Cash / yyyy-mm / PCRF no.;
+endif
+|Requestor|
+:Download and print the pack\nGet the PCV from Finance\n(manual, outside Tunai); <<manual>>
+:Upload the PCV;
+|Tunai on Cloudflare|
+:Check PCV amount = approved total\nand no overspend\nPost to the book in **D1** (atomic batch);
+:Build the final pack (PCRF + PCV + receipts)\nPower Automate files it + adds the Excel row\nNotion note tells Seha the balance; <<ok>>
+|Requestor|
+:Cash released\nTap **I received RM x**;
+|Tunai on Cloudflare|
+:Status = **Closed**\nSeha gets a second note; <<ok>>
+stop
+
+legend bottom
+  <back:#FEF0DC>  Manual step, outside Tunai  </back>   <back:#DCFCE7>  Recorded or locked  </back>   <back:#FDE8E8>  Problem path  </back>
+  Proposed design, nothing deployed. D1 has no row-level security, so access rules sit in the API Worker.
+  The free Workers plan may be too tight for PDF work: expect the paid plan.
+endlegend
+@enduml
