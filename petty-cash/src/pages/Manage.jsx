@@ -39,19 +39,36 @@ export default function Manage({ user, settings, summary, reload, flash }) {
       </div>
       <Card>
         <h2 style={{ fontSize: 18, marginBottom: 8 }}>People {pending.length > 0 && <Badge tone="warn">{pending.length} waiting</Badge>}</h2>
-        {people.length === 0 ? <p style={{ color: C.ink2 }}>No people yet.</p> : people.map((p) => (
-          <div key={p.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: '10px 0', borderTop: `1px solid ${C.line}` }}>
-            <div style={{ flex: '1 1 200px', minWidth: 0 }}><div style={{ fontWeight: 600 }}>{p.full_name}</div><div style={{ color: C.ink2, fontSize: 13, overflowWrap: 'anywhere' }}>{p.email}</div></div>
-            {isAdmin ? (
-              <>
-                <select aria-label={`Role for ${p.full_name}`} value={p.role} onChange={(e) => wrap(() => api.setRole(p.id, e.target.value).then(loadPeople), 'Role updated.')()} style={{ width: 'auto', minWidth: 120 }}>
-                  {['pending', 'staff', 'finance', 'admin'].map((r) => <option key={r} value={r}>{r}</option>)}
-                </select>
-                {p.role === 'pending' && <Button kind="ghost" onClick={wrap(() => api.rejectPerson(p.id, '').then(loadPeople), 'Request rejected.')}>Reject</Button>}
-              </>
-            ) : <Badge>{p.role}</Badge>}
-          </div>))}
+        <p style={{ margin: '0 0 8px', color: C.ink2 }}>Approvers (Head of Department, Head of Finance) can be chosen to sign requests. Everyone needs a designation and department before they can sign.</p>
+        {people.length === 0 ? <p style={{ color: C.ink2 }}>No people yet.</p> : people.map((p) => <PersonRow key={p.id} p={p} isAdmin={isAdmin} me={user} wrap={wrap} loadPeople={loadPeople} />)}
       </Card>
+    </div>
+  );
+}
+
+function PersonRow({ p, isAdmin, me, wrap, loadPeople }) {
+  const [d, setD] = useState({ designation: p.designation || '', department: p.department || '' });
+  const dirty = d.designation !== (p.designation || '') || d.department !== (p.department || '');
+  return (
+    <div data-testid="person" style={{ display: 'grid', gap: 8, padding: '12px 0', borderTop: `1px solid ${C.line}` }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+        <div style={{ flex: '1 1 200px', minWidth: 0 }}><div style={{ fontWeight: 600 }}>{p.full_name} {p.can_approve && <Badge tone="info">Approver</Badge>}</div><div style={{ color: C.ink2, fontSize: 13, overflowWrap: 'anywhere' }}>{p.email}</div></div>
+        {isAdmin && p.id !== me.id ? (
+          <>
+            <select aria-label={`Role for ${p.full_name}`} value={p.role} onChange={(e) => wrap(() => api.setRole(p.id, e.target.value).then(loadPeople), 'Role updated.')()} style={{ width: 'auto', minWidth: 120 }}>
+              {['pending', 'staff', 'finance', 'admin'].map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+            {p.role === 'pending' && <Button kind="ghost" onClick={wrap(() => api.rejectPerson(p.id).then(loadPeople), 'Request rejected.')}>Reject</Button>}
+          </>
+        ) : <Badge>{p.role}</Badge>}
+      </div>
+      {isAdmin && p.role !== 'pending' && (
+        <div className="row-wrap" style={{ alignItems: 'center' }}>
+          <input aria-label={`Designation for ${p.full_name}`} placeholder="Designation" value={d.designation} onChange={(e) => setD({ ...d, designation: e.target.value })} style={{ flex: '1 1 160px', width: 'auto' }} />
+          <input aria-label={`Department for ${p.full_name}`} placeholder="Department" value={d.department} onChange={(e) => setD({ ...d, department: e.target.value })} style={{ flex: '1 1 160px', width: 'auto' }} />
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={p.can_approve} onChange={(e) => wrap(() => api.updatePerson(p.id, { can_approve: e.target.checked }).then(loadPeople), e.target.checked ? 'Marked as approver.' : 'No longer an approver.')()} style={{ width: 20, minHeight: 20 }} />Approver</label>
+          {dirty && <Button kind="ghost" onClick={wrap(() => api.updatePerson(p.id, { designation: d.designation.trim() || null, department: d.department.trim() || null }).then(loadPeople), 'Saved.')}>Save</Button>}
+        </div>)}
     </div>
   );
 }

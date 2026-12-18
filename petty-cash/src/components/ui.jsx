@@ -44,3 +44,6 @@ export const Empty = ({ title, hint, action }) => (
     <div style={{ marginBottom: action ? 14 : 0 }}>{hint}</div>{action}
   </div>
 );
+// One place for status colours so every list and page says the same thing.
+export const STATUS_TONE = { 'Awaiting approval': 'warn', Approved: 'info', 'PCV received': 'info', Closed: 'ok', Rejected: 'bad', Voided: 'bad' };
+export const StatusBadge = ({ status }) => <Badge tone={STATUS_TONE[status] || 'info'}>{status}</Badge>;

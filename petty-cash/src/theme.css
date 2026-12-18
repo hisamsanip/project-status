@@ -25,3 +25,6 @@ button{cursor:pointer}
 .tbl td.num,.tbl th.num{text-align:right}
 @keyframes spin{to{transform:rotate(360deg)}}
 .spin{animation:spin 1s linear infinite}
+/* Wide tables scroll inside their own box instead of stretching the page on phones. */
+main > div{grid-template-columns:minmax(0,1fr)}
+.grid2>*{min-width:0}
