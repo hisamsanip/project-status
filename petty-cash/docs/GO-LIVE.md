@@ -4,7 +4,7 @@ Do these in order. Nothing is sent anywhere until step 7. **Secrets are typed by
 
 | # | Step | Who | Done when |
 |---|---|---|---|
-| 1 | Supabase: pick or create the project, then run `migration_001_petty_cash.sql`, then `migration_002_pcrf_signing.sql` (in that order) | You or Claude (connector) | `select count(*) from petty_cash_settings` returns 1 and `petty_cash_requests` exists |
+| 1 | Supabase: pick or create the project, then run `migration_001_petty_cash.sql`, `migration_002_pcrf_signing.sql`, then `migration_003_approver_book_access.sql` (in that order) | You or Claude (connector) | `select count(*) from petty_cash_settings` returns 1 and `petty_cash_requests` exists |
 | 2 | Auth ▸ URL Configuration: Site URL and Redirect URLs = the live web address | You | Sign-in link opens the live site |
 | 3 | Secrets (Edge Functions ▸ Secrets): `ANTHROPIC_API_KEY`, `FLOW_URL`, `FLOW_KEY`, `NOTION_TOKEN`, `NOTION_SEHA_DATABASE_ID`. For emails (sent through **Resend**) also `RESEND_API_KEY`, `MAIL_FROM` (e.g. `Tunai <tunai@your-domain>`) and `APP_URL` (the live web address, no trailing slash) | You | The five are listed. Without the Resend three, nobody is emailed; approvers still see requests under **Approvals** |
 | 3a | Resend: add your sending domain under Domains, add the DNS records Resend shows, wait for *Verified*, then create an API key (sending access) | You or IT | Domain shows Verified. Until then Resend only delivers to your own account address, so approvers would not get emails |
@@ -13,7 +13,18 @@ Do these in order. Nothing is sent anywhere until step 7. **Secrets are typed by
 | 6 | Create Seha's Notion inbox (`docs/notion-seha-inbox.md`) and teach Seha | You + Claude | A test page appears |
 | 7 | Deploy the website to Vercel with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` | Claude (connector) | Deployment READY |
 | 8 | Make yourself the first administrator, then carry over the book (below) | You | Balance shows RM 4,836.80 |
-| 9 | Approve your team in **Manage** (they sign up with *Request access*). For each person set designation and department, and tick **Approver** for Heads of Department / Finance. Each person then draws their signature once in **Profile** | You + team | A test request can be signed and approved |
+| 9 | Approve your team in **Manage** (they sign up with *Request access*). For each person set designation and department. Tick **Approver** for the Heads of Department: **Hisam Sanip** and **Nor Anita**. Each person then draws their signature once in **Profile** (an approver must also have a designation, or requests cannot be sent to them) | You + team | A test request can be signed and approved |
+
+## Who can do what
+| | Staff | Approver (Heads of Department) | Finance | Administrator |
+|---|---|---|---|---|
+| Make a request, upload the PCV, confirm cash received | Yes | Yes | Yes | Yes |
+| Sign or reject requests sent to them | No | **Yes** (Approvals tab) | Only if ticked as Approver | Only if ticked as Approver |
+| Read the whole petty cash book | Own claims only | **Yes, read-only** | Yes | Yes |
+| Void an entry or request, record a top-up, change settings | No | No | Yes | Yes |
+| Manage people, roles and the Approver tick | No | No | No | Yes |
+
+Book access for approvers is migration 003: it lets people ticked as Approver read every entry. It adds no way to change the book.
 
 ## Step 8: first administrator and carry-over
 Sign up in the live app first, then run in the Supabase SQL editor (replace the email):

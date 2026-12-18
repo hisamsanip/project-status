@@ -7,7 +7,7 @@ import { Card, Button, Empty, Badge, Notice } from '../components/ui.jsx';
 import * as api from '../lib/backend.js';
 
 const TYPE = { claim: 'Claim', topup: 'Top-up', opening: 'Opening' };
-export default function Book({ entries, reload, go }) {
+export default function Book({ entries, reload, go, canVoid = false }) {
   const [q, setQ] = useState('');
   const [type, setType] = useState('all');
   const [voiding, setVoiding] = useState(null);
@@ -30,6 +30,7 @@ export default function Book({ entries, reload, go }) {
         <h1 style={{ fontSize: 26 }}>Petty cash book</h1>
         <Button kind="ghost" onClick={csv} disabled={!rows.length}><Download size={16} aria-hidden />Export CSV</Button>
       </div>
+      {!canVoid && <Notice>You can read the book as an approver. Only Finance or an administrator can void entries or record top-ups.</Notice>}
       <div className="row-wrap">
         <div style={{ position: 'relative', flex: '1 1 220px' }}>
           <Search size={16} aria-hidden style={{ position: 'absolute', left: 12, top: 14, color: C.ink2 }} />
@@ -42,14 +43,14 @@ export default function Book({ entries, reload, go }) {
       <Card style={{ padding: 8 }}>
         {rows.length === 0 ? <Empty title="Nothing matches" hint={q ? 'Try a different search.' : 'Entries appear here once a PCV is posted or a top-up is recorded.'} action={!q && <Button onClick={() => go('new')}>New request</Button>} /> : (
           <div style={{ overflowX: 'auto' }}>
-            <table className="tbl"><thead><tr><th>Date</th><th>Type</th><th>P.C.V.</th><th>Payee / purpose</th><th className="num">Amount</th><th>Status</th><th><span className="sr-only" style={{ position: 'absolute', left: -9999 }}>Actions</span></th></tr></thead>
+            <table className="tbl"><thead><tr><th>Date</th><th>Type</th><th>P.C.V.</th><th>Payee / purpose</th><th className="num">Amount</th><th>Status</th>{canVoid && <th><span className="sr-only" style={{ position: 'absolute', left: -9999 }}>Actions</span></th>}</tr></thead>
               <tbody>{rows.map((e) => (
                 <tr key={e.id} style={{ opacity: e.status === 'Voided' ? 0.55 : 1 }}>
                   <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(e.entry_date)}</td><td>{TYPE[e.entry_type]}</td><td>{e.pcv_ref}</td>
                   <td><div style={{ fontWeight: 600 }}>{e.payee}</div>{e.purpose && <div style={{ color: C.ink2, fontSize: 13 }}>{e.purpose}</div>}{e.void_reason && <div style={{ color: C.danger, fontSize: 13 }}>Voided: {e.void_reason}</div>}</td>
                   <td className="num tabular" style={{ whiteSpace: 'nowrap', color: e.entry_type === 'claim' ? C.ink : C.ok }}>{e.entry_type === 'claim' ? '−' : '+'}{rm(e.amount)}</td>
                   <td>{e.status === 'Voided' ? <Badge tone="bad">Voided</Badge> : e.sync_status === 'synced' ? <Badge tone="ok">Posted</Badge> : <Badge tone="warn">Sync pending</Badge>}</td>
-                  <td>{e.status !== 'Voided' && !e.request_id && <button aria-label={`Void ${e.pcv_ref || e.payee}`} onClick={() => { setVoiding(e); setErr(''); }} style={{ minWidth: 44, minHeight: 44, border: 0, background: 'none', color: C.danger }}><Ban size={18} /></button>}</td>
+                  {canVoid && <td>{e.status !== 'Voided' && !e.request_id && <button aria-label={`Void ${e.pcv_ref || e.payee}`} onClick={() => { setVoiding(e); setErr(''); }} style={{ minWidth: 44, minHeight: 44, border: 0, background: 'none', color: C.danger }}><Ban size={18} /></button>}</td>}
                 </tr>))}</tbody></table>
           </div>)}
       </Card>

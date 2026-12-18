@@ -13,6 +13,7 @@ const USERS = {
   'staff2@demo': { id: 'u-staff2', full_name: 'Hastika binti Sulaiman', email: 'staff2@demo', role: 'staff', designation: 'Admin Executive', department: 'Operations', can_approve: false, signature_png: squiggle('#14206b', 20) },
   'finance@demo': { id: 'u-fin', full_name: 'Farah Nadia Zainol', email: 'finance@demo', role: 'finance', designation: 'Head of Finance', department: 'Finance', can_approve: true, signature_png: squiggle('#14206b', 35) },
   'admin@demo': { id: 'u-admin', full_name: 'Hisam Sanip', email: 'admin@demo', role: 'admin', designation: 'General Manager', department: 'Management', can_approve: true, signature_png: squiggle('#14206b', 5) },
+  'anita@demo': { id: 'u-anita', full_name: 'Nor Anita', email: 'anita@demo', role: 'staff', designation: 'Head of Department', department: 'Operations', can_approve: true, signature_png: squiggle('#14206b', 50) },
   'pending@demo': { id: 'u-pend', full_name: 'Aiman Hakim', email: 'pending@demo', role: 'pending', designation: null, department: null, can_approve: false, signature_png: null },
 };
 let current = null;
@@ -52,7 +53,7 @@ const mail = (to, subject, body) => out({ kind: 'email', to: person(to)?.email |
 
 export async function getUser() { return current ? clone(current) : null; }
 export function onAuthChange(cb) { listeners.add(cb); return () => listeners.delete(cb); }
-export async function signIn(email) { await wait(200); const u = USERS[email.trim().toLowerCase()]; need(u, 'Demo accounts: staff@demo, staff2@demo, finance@demo, admin@demo, pending@demo (any password).'); current = u; notify(); }
+export async function signIn(email) { await wait(200); const u = USERS[email.trim().toLowerCase()]; need(u, 'Demo accounts: staff@demo, staff2@demo, finance@demo, admin@demo, anita@demo, pending@demo (any password).'); current = u; notify(); }
 export async function signUp({ full_name, email }) { await wait(200); const u = { id: 'u' + nextId++, full_name, email, role: 'pending', designation: null, department: null, can_approve: false, signature_png: null }; USERS[email] = u; db.people.unshift(u);
   out({ kind: 'email', to: 'Administrators', subject: `Access request: ${full_name}`, body: `${full_name} (${email}) asked for access to Tunai.` }); current = u; notify(); }
 export async function signOut() { current = null; notify(); }
@@ -184,7 +185,7 @@ export async function voidRequest(id, reason) {
 }
 
 // ── the book ──
-export async function listEntries() { await wait(80); need(isMgr(), 'Not allowed.'); return clone(db.entries).sort((a, b) => (b.entry_date + b.created_at).localeCompare(a.entry_date + a.created_at)); }
+export async function listEntries() { await wait(80); need(isMgr() || (current?.can_approve && ['staff', 'finance', 'admin'].includes(current.role)), 'Not allowed.'); return clone(db.entries).sort((a, b) => (b.entry_date + b.created_at).localeCompare(a.entry_date + a.created_at)); }
 export async function getTotals() { return totalsOf(db.entries); }
 export async function getSettings() { return clone(db.settings); }
 export async function updateSettings(patch) { need(isMgr(), 'Only Finance or an Administrator can change settings.'); Object.assign(db.settings, patch); }

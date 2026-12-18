@@ -27,7 +27,7 @@ export default function SignIn({ onDone }) {
         <Card>
           <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
             <h1 style={{ fontSize: 22 }}>{mode === 'in' ? 'Sign in' : 'Request access'}</h1>
-            {api.isDemo && <Notice>Demo accounts: <b>staff@demo</b>, <b>finance@demo</b>, <b>admin@demo</b>, <b>pending@demo</b>. Any password.</Notice>}
+            {api.isDemo && <Notice>Demo accounts: <b>staff@demo</b>, <b>finance@demo</b>, <b>admin@demo</b>, <b>anita@demo</b>, <b>pending@demo</b>. Any password.</Notice>}
             {mode === 'up' && <Field label="Full name" id="fn"><input id="fn" required value={f.full_name} onChange={set('full_name')} autoComplete="name" /></Field>}
             <Field label="Email" id="em"><input id="em" type="text" inputMode="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
             <Field label="Password" id="pw"><input id="pw" type="password" required={!api.isDemo} minLength={api.isDemo ? 0 : 8} value={f.password} onChange={set('password')} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} /></Field>

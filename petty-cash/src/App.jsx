@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { COLORS as C } from './lib/colors.js';
 import { summaryFromTotals } from './lib/balance.js';
-import { MANAGER_ROLES } from './lib/constants.js';
+import { MANAGER_ROLES, canSeeBook } from './lib/constants.js';
 import * as api from './lib/backend.js';
 import Layout from './components/Layout.jsx';
 import { Card, Notice } from './components/ui.jsx';
@@ -34,14 +34,15 @@ export default function App() {
   const loadUser = useCallback(async () => { try { setUser(await api.getUser()); } catch { setUser(null); } }, []);
   useEffect(() => { loadUser(); return api.onAuthChange(loadUser); }, [loadUser]);
   const isMgr = !!user && MANAGER_ROLES.includes(user.role);
+  const seesBook = canSeeBook(user);
   const reload = useCallback(async () => {
     try {
       const [r, s, t] = await Promise.all([api.listRequests(), api.getSettings(), api.getTotals()]);
       setRequests(r); setSettings(s); setTotals(t);
-      if (isMgr) setEntries(await api.listEntries());
+      if (seesBook) setEntries(await api.listEntries());
       setLoadErr('');
     } catch (x) { setLoadErr(x.message); }
-  }, [isMgr]);
+  }, [seesBook]);
   useEffect(() => { if (user && user.role !== 'pending') reload(); }, [user, reload]);
   const flash = (m) => { setToast(m); setTimeout(() => setToast(''), 5000); };
 
@@ -60,7 +61,7 @@ export default function App() {
   const { page, arg } = nav;
   const tab = page === 'request' ? 'requests' : page;
   return (
-    <Layout user={user} page={tab} go={(p) => go(p)} onSignOut={signOut} isMgr={isMgr} approvalCount={user.can_approve ? awaitingMe(requests, user).length : 0}>
+    <Layout user={user} page={tab} go={(p) => go(p)} onSignOut={signOut} isMgr={isMgr} seesBook={seesBook} approvalCount={user.can_approve ? awaitingMe(requests, user).length : 0}>
       {toast && <Notice tone="ok" style={{ marginBottom: 12 }}>{toast}</Notice>}
       {loadErr && <Notice tone="bad" style={{ marginBottom: 12 }}>{loadErr}</Notice>}
       {!summary ? <div style={{ textAlign: 'center', padding: 40 }}><Loader2 className="spin" /></div> : (
@@ -71,7 +72,7 @@ export default function App() {
           {page === 'approvals' && user.can_approve && <Approvals user={user} requests={requests} go={go} />}
           {page === 'request' && <RequestDetail key={arg} id={arg} user={user} summary={summary} reload={reload} go={go} flash={flash} />}
           {page === 'profile' && <Profile user={user} reloadUser={loadUser} flash={flash} />}
-          {page === 'book' && isMgr && <Book entries={entries} reload={reload} go={go} />}
+          {page === 'book' && seesBook && <Book entries={entries} reload={reload} go={go} canVoid={isMgr} />}
           {page === 'settings' && isMgr && <Manage user={user} settings={settings} summary={summary} reload={reload} flash={flash} />}
           {page === 'outbox' && api.isDemo && <Outbox />}
         </>)}

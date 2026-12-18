@@ -8,13 +8,14 @@ const Pip = ({ n, corner }) => (
     ...(corner ? { position: 'absolute', top: -6, right: -10 } : {}) }}>{n}</span>
 );
 
-export default function Layout({ user, page, go, onSignOut, isMgr, approvalCount = 0, children }) {
+export default function Layout({ user, page, go, onSignOut, isMgr, seesBook, approvalCount = 0, children }) {
   const tabs = [
     { id: 'home', label: 'Home', Icon: Home },
     { id: 'new', label: 'New request', Icon: FilePlus2 },
     { id: 'requests', label: 'Requests', Icon: ClipboardList },
     ...(user.can_approve ? [{ id: 'approvals', label: 'Approvals', Icon: PenLine, badge: approvalCount }] : []),
-    ...(isMgr ? [{ id: 'book', label: 'Book', Icon: BookOpen }, { id: 'settings', label: 'Manage', Icon: Settings }] : []),
+    ...(seesBook ? [{ id: 'book', label: 'Book', Icon: BookOpen }] : []),
+    ...(isMgr ? [{ id: 'settings', label: 'Manage', Icon: Settings }] : []),
     ...(isDemo ? [{ id: 'outbox', label: 'Outbox', Icon: Inbox }] : []),
   ];
   return (
