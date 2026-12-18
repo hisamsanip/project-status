@@ -1,5 +1,5 @@
 @startuml
-title Tunai: petty cash claim, voucher to Excel book and Seha
+title Tunai: from receipt to closed petty cash request (revised)
 skinparam backgroundColor white
 skinparam shadowing false
 skinparam defaultFontName "Segoe UI"
@@ -11,59 +11,72 @@ skinparam activity {
   BorderColor #0F6B5C
   DiamondBackgroundColor #FFF1D6
   DiamondBorderColor #B86E00
+  BackgroundColor<<manual>> #E3EEFB
+  BorderColor<<manual>> #2F6FB5
+  BackgroundColor<<success>> #DDF4E7
+  BackgroundColor<<error>> #FFE9E9
+  BorderColor<<error>> #B3261E
 }
 skinparam swimlane {
   TitleFontSize 12
   BorderColor #9DB5AE
 }
-skinparam activity {
-  BackgroundColor<<success>> #DDF4E7
-  BackgroundColor<<error>> #FFE9E9
-  BackgroundColor<<warn>> #FFF1D6
-  BorderColor<<error>> #B3261E
-}
 
 |Team member|
 start
-:Sign in to Tunai;
-:Upload voucher\n(PDF or photo);
-|Tunai (app + Supabase)|
-:Save file in private storage;
-:**extract-voucher**\nClaude reads date, P.C.V.,\nshop, amount, purpose;
+:Upload receipt(s)\n(PDF or photo);
+|Tunai system|
+:Read each receipt:\ndate, receipt no.,\npurpose, amount;
 |Team member|
 repeat
-  :Check every field,\nenter the approver;
-  |Tunai (app + Supabase)|
-  :Check the rules:\n• max RM 250 per claim\n• receipt attached\n• claimant ≠ approver\n• within cash left;
+  :Check the lines,\nchoose the approver;
+  |Tunai system|
+  :Check the form rules:\n• max RM 250 per transaction\n• receipt attached\n• requestor ≠ approver;
   backward:Fix the highlighted items;
 repeat while (Any problem?) is (yes) not (no)
-:**submit-claim** > **post_claim**\nOne safe step: locks balance,\nrefuses a repeated P.C.V.;
-if (Refused by\nthe database?) then (yes)
+:Create the **PCRF**\n(Petty Cash Request Form)\nStatus = **Awaiting approval**;
+repeat
+  :Circulate for signature:\nrequestor, then approver;
+  |Approver|
+  :Review the PCRF\nand receipts;
+  :Sign, or reject\nwith a reason;
   |Team member|
-  :Sees the reason\n(e.g. not enough cash:\nask Finance for a top-up); <<error>>
-  stop
+  backward:Fix the form or receipts,\nthen resubmit; <<error>>
+  |Approver|
+repeat while (Approved?) is (no) not (yes)
+|Tunai system|
+:Status = **Approved**\nSigned PCRF stored; <<success>>
+|Team member|
+:Submit the approved PCRF\nto Finance for the PCV\n(manual, outside Tunai); <<manual>>
+:Receive the Petty Cash\nVoucher (PCV); <<manual>>
+repeat
+  :Upload the PCV;
+  |Tunai system|
+  :Read the PCV: P.C.V. no.,\ndate, amount;\nMatch it to the PCRF;
+  backward:Show what does not match,\nask for the right PCV; <<error>>
+repeat while (PCV matches\nthe approved PCRF?) is (no) not (yes)
+:File the PCV and PCRF in\nSharePoint (Processed / yyyy-mm);
+|Excel book + Seha|
+:Add row to **PCV Log**\nCredit = PCRF total;
+:**PCB Book (Auto)**\nshows the new balance;
+|Tunai system|
+if (Book updated?) then (yes)
+  :Status = **PCV received**; <<success>>
 else (no)
-  |Power Automate / SharePoint|
-  :Receive claim\n(secret key checked);
-  :File voucher in\nProcessed / yyyy-mm;
-  :Add row to **PCV Log**\nStatus = Approved;
-  :**PCB Book (Auto)**\nshows new balance;
-  |Tunai (app + Supabase)|
-  if (Flow answered OK?) then (yes)
-    :Entry = **Synced**; <<success>>
-  else (no)
-    :Entry = **Sync pending**\nClaim stays posted.\nFinance retries later; <<error>>
-  endif
-  :Create page in Notion\n**Seha Inbox**\n(amount + balance after);
-  if (Cash below RM 1,000?) then (yes)
-    :Tick **Low balance**; <<warn>>
-  else (no)
-  endif
-  |Seha|
-  :Read new pages, report\nclaims and balance\nto En Hisam;
-  :Mark page **Done**;
-  |Team member|
-  :Sees "Claim posted"\nand the new balance;
-  stop
+  :Flag **Sync pending**\nBook not updated yet.\nAdministrator retries; <<error>>
 endif
+|Excel book + Seha|
+:Seha Inbox page:\namount and balance after\n(low-balance flag below RM 1,000);
+|Team member|
+:Receive the cash\n(manual, outside Tunai); <<manual>>
+:Acknowledge receipt\nof the cash in Tunai;
+|Tunai system|
+:Record who and when\nStatus = **Closed**; <<success>>
+|Excel book + Seha|
+:Seha Inbox page\nmarked **Closed**;
+stop
+
+legend bottom
+  <back:#E3EEFB>  Manual step, outside Tunai  </back>   <back:#DDF4E7>  Status reached  </back>   <back:#FFE9E9>  Problem path  </back>
+endlegend
 @enduml

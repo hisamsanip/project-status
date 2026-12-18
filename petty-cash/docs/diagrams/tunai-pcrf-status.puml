@@ -1,0 +1,43 @@
+@startuml
+title Tunai: status of one petty cash request (PCRF)
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #555555
+skinparam ArrowFontSize 11
+skinparam activity {
+  BackgroundColor #F3F7F6
+  BorderColor #0F6B5C
+  DiamondBackgroundColor #FFF1D6
+  DiamondBorderColor #B86E00
+  BackgroundColor<<manual>> #E3EEFB
+  BorderColor<<manual>> #2F6FB5
+  BackgroundColor<<success>> #DDF4E7
+  BackgroundColor<<error>> #FFE9E9
+  BorderColor<<error>> #B3261E
+}
+skinparam swimlane {
+  TitleFontSize 12
+  BorderColor #9DB5AE
+}
+skinparam state {
+  BackgroundColor #F3F7F6
+  BorderColor #0F6B5C
+  BackgroundColor<<done>> #DDF4E7
+  BackgroundColor<<bad>> #FFE9E9
+  BorderColor<<bad>> #B3261E
+}
+state "Awaiting approval" as AA
+state "Rejected" as RJ <<bad>>
+state "Approved" as AP
+state "PCV received" as PR
+state "Closed" as CL <<done>>
+[*] --> AA : receipts uploaded,\nPCRF created
+AA --> RJ : approver rejects\n(reason given)
+RJ --> AA : requestor fixes\nand resubmits
+AA --> AP : requestor and approver\nhave signed
+AP --> PR : PCV uploaded and matched,\nbook updated, Seha told
+PR --> CL : requestor acknowledges\nreceipt of the cash
+CL --> [*]
+@enduml
