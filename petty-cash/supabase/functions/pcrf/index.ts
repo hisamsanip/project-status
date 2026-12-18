@@ -1,10 +1,11 @@
-// The Petty Cash Request Form: preview, create + sign, approve / reject, and download as PDF.
+// The Petty Cash Request Form: preview, create + sign, approve / reject, download as PDF, and the approval pack (signed PCRF + receipts) to print for Finance.
 // Business rules live in the database (create_pcrf, decide_pcrf); this function signs the person in, calls them, builds the PDF and sends email.
 import { cors, json } from '../_shared/cors.ts';
 import { authenticate, canSee, loadRequest } from '../_shared/auth.ts';
 import { buildPcrf } from '../_shared/pcrf-pdf.ts';
 import { sendEmail, money } from '../_shared/book.ts';
 import { toB64 } from '../_shared/b64.ts';
+import { prepareApprovalPack, buildApprovalPack } from '../_shared/packs.ts';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -43,23 +44,37 @@ Deno.serve(async (req) => {
     if (p.action === 'decide') {
       const { data: r, error } = await admin.rpc('decide_pcrf', { p_actor: user.id, p_id: p.id, p_decision: p.decision, p_signature: p.signature ?? null, p_reason: p.reason ?? null });
       if (error) return fail(error.message);
-      let email = 'skipped';
+      let email = 'skipped', pack: 'ok' | 'failed' | 'none' = 'none';
+      // Approved: make the pack the requestor prints for Finance, and file it in SharePoint. A failure here never undoes the approval.
+      if (r.status === 'Approved') pack = await prepareApprovalPack(admin, r.id, me.full_name);
       try {
         const { data: rq } = await admin.from('profiles').select('email').eq('id', r.requestor_id).single();
         email = await sendEmail(rq?.email,
           r.status === 'Approved' ? `${r.pcrf_no} approved` : `${r.pcrf_no} rejected`,
           r.status === 'Approved'
-            ? [`${r.approver_name} approved ${r.pcrf_no} (${money(r.total)}).`, 'Take the signed form to Finance to get the P.C.V., then upload the P.C.V. in Tunai.']
+            ? [`${r.approver_name} approved ${r.pcrf_no} (${money(r.total)}).`, 'Open the request, download the approval pack (signed form and receipts), print it and give it to Finance to get the P.C.V. Then upload the P.C.V. in Tunai.']
             : [`${r.approver_name} rejected ${r.pcrf_no}.`, `Reason: ${r.reject_reason}`, 'Fix it and send a new request. The rejected form is kept for the record.'], `/#/request/${r.id}`);
       } catch (e) { email = 'failed'; console.error('email requestor', (e as Error).message); }
-      console.log('pcrf decided', r.pcrf_no, r.status, 'email', email);
-      return json({ request: r, email });
+      console.log('pcrf decided', r.pcrf_no, r.status, 'email', email, 'pack', pack);
+      return json({ request: r, email, pack });
     }
 
     if (p.action === 'pdf') {
       const d = await loadRequest(admin, p.id);
       if (!d || !canSee(d.request, me)) return fail('Not found.', 404);
       return json({ pdf: toB64(await buildPcrf(d.request, d.lines, d.sigs)), file_name: `${d.request.pcrf_no}.pdf` });
+    }
+    // The approval pack: signed PCRF + receipts, one PDF to print. Available once the request is approved.
+    if (p.action === 'pack' || p.action === 'refile_pack') {
+      const { data: r } = await admin.from('petty_cash_requests').select('*').eq('id', p.id).single();
+      if (!r || !canSee(r, me)) return fail('Not found.', 404);
+      if (!['Approved', 'PCV received', 'Closed'].includes(r.status)) return fail('The approval pack is made once the request is approved.');
+      if (p.action === 'refile_pack') return json({ pack: await prepareApprovalPack(admin, r.id, me.full_name) });
+      let bytes: Uint8Array;
+      const dl = r.approval_pack_path ? await admin.storage.from('vouchers').download(r.approval_pack_path) : null;
+      if (dl?.data) bytes = new Uint8Array(await dl.data.arrayBuffer());
+      else bytes = (await buildApprovalPack(admin, r.id)).bytes;
+      return json({ pdf: toB64(bytes), file_name: `${r.pcrf_no}_approval-pack.pdf` });
     }
     return fail('Unknown action.');
   } catch (e) { console.error('pcrf', e); return json({ error: 'Something went wrong. Please try again.' }, 500); }

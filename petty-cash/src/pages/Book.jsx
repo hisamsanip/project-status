@@ -30,7 +30,7 @@ export default function Book({ entries, reload, go, canVoid = false }) {
         <h1 style={{ fontSize: 26 }}>Petty cash book</h1>
         <Button kind="ghost" onClick={csv} disabled={!rows.length}><Download size={16} aria-hidden />Export CSV</Button>
       </div>
-      {!canVoid && <Notice>You can read the book as an approver. Only Finance or an administrator can void entries or record top-ups.</Notice>}
+      {!canVoid && <Notice>You can read the book as an approver. Only an administrator can void entries or record top-ups.</Notice>}
       <div className="row-wrap">
         <div style={{ position: 'relative', flex: '1 1 220px' }}>
           <Search size={16} aria-hidden style={{ position: 'absolute', left: 12, top: 14, color: C.ink2 }} />

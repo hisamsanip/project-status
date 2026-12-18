@@ -1,4 +1,4 @@
-// After Finance issues the PCV (outside Tunai): post it to the book, make the payment pack, file it in SharePoint,
+// After Finance issues the PCV (outside Tunai): post it to the book, make the final pack, file it in SharePoint,
 // tell Seha with the balance, and close the request when the requestor confirms the cash. Also top-ups and voids.
 // Secrets (set by the user in the Supabase dashboard, never in chat or files):
 //   FLOW_URL, FLOW_KEY (Power Automate), NOTION_TOKEN, NOTION_SEHA_DATABASE_ID. Optional: RESEND_API_KEY, MAIL_FROM, APP_URL.
@@ -6,26 +6,19 @@ import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { cors, json } from '../_shared/cors.ts';
 import { authenticate, loadRequest, Me } from '../_shared/auth.ts';
 import { buildPcrf, buildPack } from '../_shared/pcrf-pdf.ts';
+import { loadAttachments, receiptFiles, monthOf } from '../_shared/packs.ts';
 import { balances, syncExcel, notifySeha, money } from '../_shared/book.ts';
 
 type Row = Record<string, any>;
-const typeOf = (path: string) => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', heic: 'image/heic' } as Record<string, string>)[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
-
-// PCRF + PCV + every receipt in one file, stored privately and sent to SharePoint.
+// Final pack: PCRF + PCV + every receipt in one file, stored privately and sent to SharePoint.
 async function makePack(admin: SupabaseClient, requestId: string) {
   const d = await loadRequest(admin, requestId);
   if (!d) throw new Error('Request not found');
-  const files: { label: string; path: string }[] = [{ label: `PCV ${d.request.pcv_ref}`, path: d.request.pcv_path }, ...d.lines.map((l: Row) => ({ label: `Receipt ${l.line_no} - ${l.receipt_no}`, path: l.receipt_path }))];
-  const attachments = [];
-  for (const f of files) {
-    const { data, error } = await admin.storage.from('vouchers').download(f.path);
-    if (error || !data) throw new Error(`Could not open ${f.label}`);
-    attachments.push({ label: f.label, bytes: new Uint8Array(await data.arrayBuffer()), type: data.type || typeOf(f.path), name: f.path.split('/').pop()! });
-  }
+  const attachments = await loadAttachments(admin, [{ label: `PCV ${d.request.pcv_ref}`, path: d.request.pcv_path }, ...receiptFiles(d.lines)]);
   const bytes = await buildPack(await buildPcrf(d.request, d.lines, d.sigs), attachments);
   const path = `packs/${requestId}.pdf`;
   const { error } = await admin.storage.from('vouchers').upload(path, bytes, { contentType: 'application/pdf', upsert: true });
-  if (error) throw new Error('Could not store the payment pack');
+  if (error) throw new Error('Could not store the final pack');
   await admin.from('petty_cash_requests').update({ pack_path: path }).eq('id', requestId);
   return { path, request: { ...d.request, pack_path: path } };
 }
@@ -37,7 +30,7 @@ async function runSync(admin: SupabaseClient, kind: 'claim' | 'topup' | 'void', 
   if (e.sync_status !== 'synced' || kind === 'void') {
     try {
       if (kind === 'claim' && req && !pack) pack = (await makePack(admin, req.id)).path;
-      const r = await syncExcel(admin, kind, e, who, { pcrf_no: req?.pcrf_no, pack_path: pack });
+      const r = await syncExcel(admin, kind, e, who, { pcrf_no: req?.pcrf_no, pack_path: pack, month_folder: req ? monthOf(req) : undefined });
       link = r.link || link;
     } catch (x) { excel = 'failed'; err += `Excel: ${(x as Error).message}. `; console.error('sync excel', e.id, (x as Error).message); }
   }
@@ -76,7 +69,7 @@ Deno.serve(async (req) => {
     const a = await authenticate(req);
     if ('error' in a) return json({ error: a.error }, a.status);
     const { admin, user, me } = a as { admin: SupabaseClient; user: { id: string }; me: Me };
-    const isMgr = ['finance', 'admin'].includes(me.role);
+    const isMgr = me.role === 'admin';
     const p = await req.json();
     const fail = (m: string, c = 400) => json({ error: m }, c);
 
@@ -93,21 +86,21 @@ Deno.serve(async (req) => {
       return json({ request: r, seha: await closeNotice(admin, r) });
     }
     if (p.action === 'topup') {
-      if (!isMgr) return fail('Only Finance or an Administrator can record a top-up.', 403);
+      if (!isMgr) return fail('Only an Administrator can record a top-up.', 403);
       const before = (await balances(admin)).cashInHand;
       const { data: e, error } = await admin.rpc('add_topup', { p_actor: user.id, p_date: p.entry_date, p_ref: p.pcv_ref ?? '', p_amount: Number(p.amount), p_note: p.note ?? '' });
       if (error) return fail(error.message);
       return json(await runSync(admin, 'topup', e, me.full_name, before));
     }
     if (p.action === 'void_entry') {
-      if (!isMgr) return fail('Only Finance or an Administrator can void an entry.', 403);
+      if (!isMgr) return fail('Only an Administrator can void an entry.', 403);
       const before = (await balances(admin)).cashInHand;
       const { data: e, error } = await admin.rpc('void_entry', { p_actor: user.id, p_id: p.id, p_reason: p.reason ?? '' });
       if (error) return fail(error.message);
       return json(await runSync(admin, 'void', e, me.full_name, before));
     }
     if (p.action === 'void_request') {
-      if (!isMgr) return fail('Only Finance or an Administrator can void a request.', 403);
+      if (!isMgr) return fail('Only an Administrator can void a request.', 403);
       const before = (await balances(admin)).cashInHand;
       const { data: r, error } = await admin.rpc('void_request', { p_actor: user.id, p_id: p.id, p_reason: p.reason ?? '' });
       if (error) return fail(error.message);

@@ -64,6 +64,14 @@ export async function downloadPcrf(id) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0))], { type: 'application/pdf' })); a.download = file_name; a.click();
 }
+// The approval pack: signed PCRF + receipts as one PDF, to print and give to Finance.
+export async function downloadApprovalPack(id) {
+  const { pdf, file_name } = await fn('pcrf', { action: 'pack', id });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(pdf), (c) => c.charCodeAt(0))], { type: 'application/pdf' })); a.download = file_name; a.click();
+  return { pages: null };
+}
+export const refileApprovalPack = (id) => fn('pcrf', { action: 'refile_pack', id });
 export const postPcv = ({ id, pcv_ref, pcv_date, pcv_amount, path }) => fn('pcv', { action: 'post', id, pcv_ref, pcv_date, pcv_amount, path });
 export const acknowledgeCash = (id) => fn('pcv', { action: 'ack', id });
 export const retrySync = (id) => fn('pcv', { action: 'retry', id });

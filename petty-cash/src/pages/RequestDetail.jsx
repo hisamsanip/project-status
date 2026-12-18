@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Download, FileText, UploadCloud, Loader2, CheckCircle2, Ban, RefreshCw, Circle } from 'lucide-react';
+import { ArrowLeft, Download, Printer, FolderCheck, FileText, UploadCloud, Loader2, CheckCircle2, Ban, RefreshCw, Circle } from 'lucide-react';
 import { COLORS as C } from '../lib/colors.js';
 import { rm, fmtDate } from '../lib/format.js';
 import { STATUS, nextAction, validatePcv } from '../lib/pcrf.js';
@@ -22,8 +22,20 @@ export default function RequestDetail({ id, user, summary, reload, go, flash }) 
   if (!d) return <div style={{ textAlign: 'center', padding: 40 }}><Loader2 className="spin" /></div>;
   const { request: r, lines, sigs, entry } = d;
   const act = nextAction(r, user.id);
-  const isMgr = ['finance', 'admin'].includes(user.role);
+  const isMgr = user.role === 'admin';
   const done = async (fn, ok) => { setErr(''); setBusy('x'); try { const out = await fn(); await Promise.all([load(), reload()]); if (ok) flash(ok(out)); } catch (x) { setErr(x.message); } finally { setBusy(''); } };
+
+  const packable = [STATUS.APPROVED, STATUS.PCV, STATUS.CLOSED].includes(r.status);
+  const packCard = packable && (
+    <Card style={{ display: 'grid', gap: 10 }} data-testid="pack-card">
+      <h2 style={{ fontSize: 18, display: 'flex', alignItems: 'center', gap: 8 }}><Printer size={18} aria-hidden />Approval pack to print</h2>
+      <p style={{ margin: 0, color: C.ink2 }}>One PDF with the signed PCRF and all {lines.length} receipt{lines.length === 1 ? '' : 's'}. {r.status === STATUS.APPROVED && r.requestor_id === user.id ? 'Print it and give it to Finance to get the P.C.V.' : 'It was made when the request was approved.'}</p>
+      <div className="row-wrap" style={{ alignItems: 'center' }}>
+        <Button data-testid="pack-btn" onClick={() => done(() => api.downloadApprovalPack(r.id), (out) => (out?.demo ? `Test mode: the live system downloads one PDF of ${out.pages} pages, the signed PCRF and the receipts.` : 'Pack downloaded. Print it and give it to Finance.'))} busy={!!busy}><Download size={16} aria-hidden />Download pack (PDF)</Button>
+        {r.approval_pack_status === 'ok' && <span style={{ color: C.ok, display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 14 }}><FolderCheck size={16} aria-hidden />Filed in the SharePoint Petty Cash folder{r.approval_pack_link && !api.isDemo && <> · <a href={r.approval_pack_link} target="_blank" rel="noopener noreferrer">Open</a></>}</span>}
+      </div>
+      {r.approval_pack_status !== 'ok' && <Notice tone="warn">The pack could not be filed in SharePoint yet. You can still download and print it. <button onClick={() => done(() => api.refileApprovalPack(r.id), () => 'Filed in SharePoint.')} style={{ background: 'none', border: 0, padding: 0, color: C.brand, textDecoration: 'underline', fontWeight: 600 }}>Try again</button></Notice>}
+    </Card>);
 
   const steps = [
     { label: 'Sent for approval', at: sigs.find((s) => s.role === 'requestor')?.signed_at, who: r.requestor_name },
@@ -45,6 +57,7 @@ export default function RequestDetail({ id, user, summary, reload, go, flash }) 
         <Notice tone="warn">The PCV is recorded and the balance is updated, but the Excel book or filing did not finish. {isMgr || r.requestor_id === user.id ? <button onClick={() => done(() => api.retrySync(r.id), () => 'Sent again.')} style={{ background: 'none', border: 0, padding: 0, color: C.brand, textDecoration: 'underline', fontWeight: 600 }}>Try again</button> : 'An administrator can try again.'}</Notice>)}
 
       {act.key === 'decide' && <Decide r={r} user={user} done={done} />}
+      {act.key === 'pcv' && packCard}
       {act.key === 'pcv' && <PcvForm r={r} user={user} summary={summary} done={done} />}
       {act.key === 'ack' && (
         <Card style={{ display: 'grid', gap: 10 }} data-testid="ack-card">
@@ -58,8 +71,9 @@ export default function RequestDetail({ id, user, summary, reload, go, flash }) 
           <p style={{ margin: 0 }}>{r.approver_name}: “{r.reject_reason}”</p>
           <div><Button onClick={() => go('new', d)}>Fix it and send a new request</Button></div>
         </Card>)}
+      {act.key !== 'pcv' && packCard}
       {r.status === STATUS.AWAITING && act.key === 'wait' && <Notice>Waiting for {r.approver_name} to sign. They have been emailed and see it in their list.</Notice>}
-      {r.status === STATUS.APPROVED && act.key === 'wait' && <Notice>Approved. {r.requestor_name} will take it to Finance and upload the P.C.V.</Notice>}
+      {r.status === STATUS.APPROVED && act.key === 'wait' && <Notice>Approved. {r.requestor_name} will print the pack, take it to Finance and upload the P.C.V.</Notice>}
       {r.status === STATUS.PCV && act.key === 'wait' && <Notice>The PCV is posted. Waiting for {r.requestor_name} to confirm receiving the cash.</Notice>}
 
       <div className="grid2" style={{ alignItems: 'start' }}>
@@ -156,7 +170,7 @@ function PcvForm({ r, user, summary, done }) {
     <Card style={{ display: 'grid', gap: 12 }} data-testid="pcv-card">
       <h2 style={{ fontSize: 18 }}>Upload the P.C.V. from Finance</h2>
       <ol style={{ margin: 0, paddingLeft: 20, color: C.ink2, display: 'grid', gap: 4 }}>
-        <li>Take the signed PCRF to Finance (download the PDF, or show it on screen).</li>
+        <li>Print the approval pack above and give it to Finance.</li>
         <li>Finance gives you the Petty Cash Voucher. Take a photo or scan of it.</li>
         <li>Upload it here. The petty cash book is updated and Seha is told the new balance.</li>
       </ol>

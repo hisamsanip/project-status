@@ -30,7 +30,7 @@ start
 |Administrator|
 :Open Manage > People,\nsee who is waiting;
 if (Approve?) then (yes)
-  :Choose a role:\nstaff, finance or admin;
+  :Choose a role:\nstaff or admin;
   |Tunai (app + Supabase)|
   :Role saved, action logged; <<success>>
   |New team member|

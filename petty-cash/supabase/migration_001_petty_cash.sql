@@ -19,7 +19,7 @@ create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null,
   email text,
-  role text not null default 'pending' check (role in ('pending','staff','finance','admin')),
+  role text not null default 'pending' check (role in ('pending','staff','admin')),
   created_at timestamptz not null default now()
 );
 alter table public.profiles enable row level security;
@@ -41,7 +41,7 @@ create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
 create policy profiles_self_or_manager_read on public.profiles for select to authenticated
-  using (id = auth.uid() or public.my_role() in ('finance','admin'));
+  using (id = auth.uid() or public.my_role() = 'admin');
 -- Only administrators change roles; nobody can change their own.
 create policy profiles_admin_update on public.profiles for update to authenticated
   using (public.my_role() = 'admin' and id <> auth.uid()) with check (public.my_role() = 'admin' and id <> auth.uid());
@@ -56,9 +56,9 @@ create table public.petty_cash_settings (
 insert into public.petty_cash_settings (id) values (1);
 alter table public.petty_cash_settings enable row level security;
 create policy settings_read on public.petty_cash_settings for select to authenticated
-  using (public.my_role() in ('staff','finance','admin'));
+  using (public.my_role() in ('staff','admin'));
 create policy settings_manager_update on public.petty_cash_settings for update to authenticated
-  using (public.my_role() in ('finance','admin')) with check (public.my_role() in ('finance','admin'));
+  using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
 
 -- ───────────── the ledger ─────────────
 -- One table for everything that moves cash: opening balance, top-ups (Debit) and claims (Credit).
@@ -99,10 +99,10 @@ create unique index petty_cash_one_claim_per_pcv on public.petty_cash_entries (p
 create index petty_cash_entries_date_idx on public.petty_cash_entries (entry_date desc);
 alter table public.petty_cash_entries enable row level security;
 
--- Staff see their own claims. Finance and administrators see everything.
+-- Staff see their own claims. Administrators see everything.
 -- Nobody writes to this table directly: only the server functions below (service role) do.
 create policy entries_read on public.petty_cash_entries for select to authenticated
-  using (public.my_role() in ('finance','admin')
+  using (public.my_role() = 'admin'
          or (public.my_role() = 'staff' and entry_type = 'claim' and created_by = auth.uid()));
 
 -- Name style on forms
@@ -166,7 +166,7 @@ language sql stable security definer set search_path = public as $$
          coalesce(sum(amount) filter (where entry_type = 'claim'), 0),
          count(*) filter (where entry_type = 'claim')
   from public.petty_cash_entries
-  where status <> 'Voided' and public.my_role() in ('staff','finance','admin');
+  where status <> 'Voided' and public.my_role() in ('staff','admin');
 $$;
 
 -- ───────────── server-side actions (called by the edge functions with the service role) ─────────────
@@ -179,7 +179,7 @@ returns public.petty_cash_entries language plpgsql security definer set search_p
 declare r public.petty_cash_entries; in_hand numeric;
 begin
   perform set_config('app.actor', p_actor::text, true);
-  if (select role from public.profiles where id = p_actor) not in ('staff','finance','admin') then
+  if (select role from public.profiles where id = p_actor) not in ('staff','admin') then
     raise exception 'This account is not approved to submit claims.'; end if;
   perform 1 from public.petty_cash_settings where id = 1 for update;
   select coalesce(sum(case when entry_type = 'claim' then -amount else amount end), 0) into in_hand
@@ -198,8 +198,8 @@ returns public.petty_cash_entries language plpgsql security definer set search_p
 declare r public.petty_cash_entries;
 begin
   perform set_config('app.actor', p_actor::text, true);
-  if (select role from public.profiles where id = p_actor) not in ('finance','admin') then
-    raise exception 'Only Finance or an Administrator can record a top-up.'; end if;
+  if (select role from public.profiles where id = p_actor) <> 'admin' then
+    raise exception 'Only an Administrator can record a top-up.'; end if;
   insert into public.petty_cash_entries (entry_type, entry_date, pcv_ref, payee, amount, created_by, sync_status)
   values ('topup', p_date, nullif(btrim(p_ref),''), coalesce(nullif(btrim(p_note),''), 'Petty Cash Replenishment'), p_amount, p_actor, 'pending')
   returning * into r;
@@ -211,8 +211,8 @@ returns public.petty_cash_entries language plpgsql security definer set search_p
 declare r public.petty_cash_entries;
 begin
   perform set_config('app.actor', p_actor::text, true);
-  if (select role from public.profiles where id = p_actor) not in ('finance','admin') then
-    raise exception 'Only Finance or an Administrator can void an entry.'; end if;
+  if (select role from public.profiles where id = p_actor) <> 'admin' then
+    raise exception 'Only an Administrator can void an entry.'; end if;
   if length(btrim(coalesce(p_reason,''))) < 5 then raise exception 'Give a reason (at least 5 characters).'; end if;
   update public.petty_cash_entries set status = 'Voided', voided_by = p_actor, voided_at = now(), void_reason = btrim(p_reason)
   where id = p_id and status <> 'Voided' returning * into r;
@@ -257,9 +257,9 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('vouchers', 'vouchers', false, 10485760, array['application/pdf','image/jpeg','image/png','image/heic','image/webp'])
 on conflict (id) do nothing;
 create policy vouchers_upload_own_folder on storage.objects for insert to authenticated
-  with check (bucket_id = 'vouchers' and (storage.foldername(name))[1] = auth.uid()::text and public.my_role() in ('staff','finance','admin'));
+  with check (bucket_id = 'vouchers' and (storage.foldername(name))[1] = auth.uid()::text and public.my_role() in ('staff','admin'));
 create policy vouchers_read_own_or_manager on storage.objects for select to authenticated
-  using (bucket_id = 'vouchers' and ((storage.foldername(name))[1] = auth.uid()::text or public.my_role() in ('finance','admin')));
+  using (bucket_id = 'vouchers' and ((storage.foldername(name))[1] = auth.uid()::text or public.my_role() = 'admin'));
 
 -- ───────────── opening balance carried from the workbook ─────────────
 -- PETTY CASH BOOK-Hisam.xlsx, sheet 'PCV Log': opening RM 284.50 (30-Nov-26), top-up RM 4,715.50 (10-Dec-26),

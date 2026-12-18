@@ -41,7 +41,7 @@ AP --> PR : PCV uploaded and matched,\nbook updated, Seha told
 PR --> CL : requestor acknowledges\nreceipt of the cash
 CL --> [*]
 state "Voided" as VD <<bad>>
-AP --> VD : Finance or admin voids,\nreason given
+AP --> VD : admin voids,\nreason given
 PR --> VD : same (the book entry\nis voided too)
 VD --> [*]
 @enduml

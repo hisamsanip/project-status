@@ -20,7 +20,7 @@ export async function balances(admin: SupabaseClient) {
 export type Balance = Awaited<ReturnType<typeof balances>>;
 
 // 1) Excel book + SharePoint via Power Automate. For a claim the file is the whole payment pack (PCRF + PCV + receipts).
-export async function syncExcel(admin: SupabaseClient, kind: 'claim' | 'topup' | 'void', e: Row, who: string, extra: { pcrf_no?: string; pack_path?: string | null } = {}) {
+export async function syncExcel(admin: SupabaseClient, kind: 'claim' | 'topup' | 'void', e: Row, who: string, extra: { pcrf_no?: string; pack_path?: string | null; month_folder?: string } = {}) {
   const url = Deno.env.get('FLOW_URL'), key = Deno.env.get('FLOW_KEY');
   if (!url) throw new Error('FLOW_URL is not set');
   let fileUrl = '';
@@ -30,13 +30,28 @@ export async function syncExcel(admin: SupabaseClient, kind: 'claim' | 'topup' |
   }
   const body = { kind, entry_id: e.id, pcrf_no: extra.pcrf_no ?? '', date: e.entry_date, pcv_ref: e.pcv_ref ?? '', payee: e.payee, merchant: e.merchant ?? '',
     receipt_no: e.receipt_no ?? '', purpose: e.purpose ?? '', amount: Number(e.amount), approved_by: e.approved_by ?? '', uploaded_by: who,
-    month_folder: String(e.entry_date).slice(0, 7), file_name: `${extra.pcrf_no ? extra.pcrf_no + '_' : ''}${e.pcv_ref ?? 'entry'}_${e.entry_date}_${safe(e.payee)}.pdf`,
+    month_folder: extra.month_folder ?? String(e.entry_date).slice(0, 7), request_folder: extra.pcrf_no ?? '',
+    file_name: extra.pcrf_no ? `${extra.pcrf_no}_2-final-pack_PCV-${safe(e.pcv_ref ?? '')}.pdf` : `${e.pcv_ref ?? 'entry'}_${e.entry_date}_${safe(e.payee)}.pdf`,
     file_url: fileUrl, void_reason: e.void_reason ?? '',
     review_note: kind === 'claim' ? `${extra.pcrf_no}: requested by ${e.payee}, approved by ${e.approved_by}, PCV uploaded by ${who}.` : kind === 'topup' ? 'Cash replenishment' : `Voided: ${e.void_reason}` };
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-flow-key': key ?? '' }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(`Power Automate answered ${r.status}`);
   const out = await r.json().catch(() => ({}));
   return { link: out.document_link ?? '', row: out.row_ref ?? '' };
+}
+
+// 1b) File one document in the SharePoint "Petty Cash" folder, with no Excel row (used for the approval pack).
+// The folder is <Petty Cash>/<yyyy-mm>/<PCRF no>/, the same one the final pack goes to.
+export async function fileToSharePoint(admin: SupabaseClient, f: { pcrf_no: string; month_folder: string; file_name: string; path: string; note: string; uploaded_by: string }) {
+  const url = Deno.env.get('FLOW_URL'), key = Deno.env.get('FLOW_KEY');
+  if (!url) throw new Error('FLOW_URL is not set');
+  const { data } = await admin.storage.from('vouchers').createSignedUrl(f.path, 3600);
+  if (!data?.signedUrl) throw new Error('Could not open the file to send it');
+  const body = { kind: 'file', pcrf_no: f.pcrf_no, month_folder: f.month_folder, request_folder: f.pcrf_no, file_name: f.file_name, file_url: data.signedUrl, uploaded_by: f.uploaded_by, review_note: f.note };
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-flow-key': key ?? '' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`Power Automate answered ${r.status}`);
+  const out = await r.json().catch(() => ({}));
+  return { link: out.document_link ?? '' };
 }
 
 // 2) Seha's inbox: one Notion page per event in the database "Seha Inbox".

@@ -16,15 +16,27 @@ Do these in order. Nothing is sent anywhere until step 7. **Secrets are typed by
 | 9 | Approve your team in **Manage** (they sign up with *Request access*). For each person set designation and department. Tick **Approver** for the Heads of Department: **Hisam Sanip** and **Nor Anita**. Each person then draws their signature once in **Profile** (an approver must also have a designation, or requests cannot be sent to them) | You + team | A test request can be signed and approved |
 
 ## Who can do what
-| | Staff | Approver (Heads of Department) | Finance | Administrator |
-|---|---|---|---|---|
-| Make a request, upload the PCV, confirm cash received | Yes | Yes | Yes | Yes |
-| Sign or reject requests sent to them | No | **Yes** (Approvals tab) | Only if ticked as Approver | Only if ticked as Approver |
-| Read the whole petty cash book | Own claims only | **Yes, read-only** | Yes | Yes |
-| Void an entry or request, record a top-up, change settings | No | No | Yes | Yes |
-| Manage people, roles and the Approver tick | No | No | No | Yes |
+Finance does not use Tunai. They issue the PCV and release the cash outside the system, from the pack the requestor prints.
 
-Book access for approvers is migration 003: it lets people ticked as Approver read every entry. It adds no way to change the book.
+| | Staff | Approver (Heads of Department) | Administrator |
+|---|---|---|---|
+| Make a request, print the approval pack, upload the PCV, confirm cash received | Yes | Yes | Yes |
+| Sign or reject requests sent to them | No | **Yes** (Approvals tab) | Only if ticked as Approver |
+| Read the whole petty cash book | Own claims only | **Yes, read-only** | Yes |
+| Void an entry or request, record a top-up, change settings | No | No | Yes |
+| Manage people, roles and the Approver tick | No | No | Yes |
+
+Roles are *pending*, *staff* and *admin*. Approver is a tick on top of staff or admin. Book access for approvers is migration 003: it lets people ticked as Approver read every entry. It adds no way to change the book.
+
+## SharePoint: the Petty Cash folder
+Every document goes to one place, `…/25_Petty Cash/<yyyy-mm>/<PCRF no>/`, for example `25_Petty Cash/2026-12/PCRF-00002/`:
+
+| File | Made when | Contains |
+|---|---|---|
+| `PCRF-00002_1-approval-pack.pdf` | The approver signs | Signed PCRF + every receipt. The requestor prints this for Finance. |
+| `PCRF-00002_2-final-pack_PCV-92200027.pdf` | The PCV is uploaded | Signed PCRF + the PCV + every receipt |
+
+The month is the month of the request, so both files of one request always sit together. The Excel book (`PETTY CASH BOOK-Hisam.xlsx`) stays where it is today. If SharePoint is down when a request is approved, the approval stands, the pack can still be downloaded, and the request shows **Try again** until it is filed.
 
 ## Step 8: first administrator and carry-over
 Sign up in the live app first, then run in the Supabase SQL editor (replace the email):
@@ -47,9 +59,9 @@ The carried-over claim has no request behind it (it was paid before Tunai). New 
 ## How a request moves (what to expect on the first real one)
 1. Requestor uploads receipts → Tunai fills the form → requestor signs → approver is emailed (and sees it under **Approvals**, with a count on the tab).
 2. Approver signs, or rejects with a reason. A rejected form is kept; the requestor sends a new copy.
-3. Outside Tunai: the requestor takes the signed PCRF to Finance and gets the PCV. Finance is not in Tunai.
+3. At approval Tunai makes the **approval pack** (signed PCRF + receipts, one PDF) and files it in SharePoint. The requestor downloads and prints it, and gives it to Finance to get the PCV. Finance is not in Tunai.
 4. Requestor opens the approved request (Home ▸ *Needs your action*, or the link in the approval email) and uses the card **Upload the P.C.V. from Finance**. The amount must equal the approved total. Tunai then: takes the money out of the book, makes **one PDF**
-   (signed PCRF + PCV + receipts), files it in SharePoint, adds the row to the Excel book and tells Seha the balance.
+   (signed PCRF + PCV + receipts), files it in the same SharePoint folder, adds the row to the Excel book and tells Seha the balance.
 5. Cash is released. The requestor taps *I received RM x*. The request is **Closed** and Seha gets a second note.
 
 ## Known limits
@@ -57,9 +69,9 @@ The carried-over claim has no request behind it (it was paid before Tunai). New 
 * One receipt per file. A file with several receipts is read as the first one. A form holds up to 7 receipts.
 * The PCV reading was tuned from one sample (PC No, top Date as dd-mm-yyyy, TOTAL PAYMENT, Pay to). It has not been run on a real file yet, so check the first few. It warns if *Pay to* is not the requestor. The person can always retype the fields.
 * The PCV's own *Received by* box is replaced by the **I received RM x** tap in Tunai.
-* Voiding a top-up that has no reference cannot find its Excel row. The flow emails Finance to fix it by hand.
+* Voiding a top-up that has no reference cannot find its Excel row. The flow emails an administrator to fix it by hand.
 * Staff who forget their password: an administrator re-invites them from the Supabase dashboard. A branded reset page can be added later.
 * iPhone photos are shrunk to JPEG in the browser. If one cannot be shrunk it is sent as it is and shows in the pack as a note page, with the file kept in Tunai.
-* If the Excel/SharePoint step fails, the PCV stays posted (the cash is already counted). The request shows a **Try again** link for the requestor, Finance and administrators.
+* If the Excel/SharePoint step fails, the PCV stays posted (the cash is already counted). The request shows a **Try again** link for the requestor and administrators.
 * Signatures are recorded with name, designation and time, and never change afterwards, even if the person later edits their profile.
 * Nothing has been deployed yet. Steps 1 to 7 are still to do.

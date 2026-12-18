@@ -1,7 +1,7 @@
 # Tunai – petty cash process flow (revised)
 
 **The process:** the user uploads receipts. Tunai creates the **Petty Cash Request Form (PCRF)**, which is circulated for
-signature and approval. After approval the user takes it to Finance to get the **Petty Cash Voucher (PCV)**. That part is
+signature and approval. After approval Tunai makes an **approval pack** (signed PCRF + receipts, one PDF) and files it in the SharePoint Petty Cash folder. The user prints it and takes it to Finance to get the **Petty Cash Voucher (PCV)**. That part is
 manual. The user then uploads the PCV, and Tunai updates the Petty Cash Book and tells Seha the balance. The cash is released
 and the user acknowledges receiving it, which closes the request.
 
@@ -14,7 +14,7 @@ by the user outside Tunai.
 ![PCRF status](./tunai-pcrf-status.png)
 
 `Awaiting approval` → `Approved` → `PCV received` → `Closed`. A **rejected** PCRF is final and kept for the record; the
-requestor sends a new PCRF made from a copy of it (linked to the old one). Finance or an administrator can **void** a request at
+requestor sends a new PCRF made from a copy of it (linked to the old one). An administrator can **void** a request at
 any step before it is rejected, with a reason; a posted PCV is then voided in the book too. **Sync pending** is a flag, not a
 status: it means the Excel/SharePoint step failed and can be retried.
 
@@ -33,7 +33,7 @@ status: it means the Excel/SharePoint step failed and can be retried.
    the approver is emailed and signs or rejects in the app. Signatures are stored as snapshots and the PDF is made on the server.
 2. **Matching:** the PCV amount must equal the PCRF total, otherwise the PCV is refused and the user uploads the right one.
 3. **Seha** gets one inbox page when the PCV is posted (amount, balance, low-balance flag) and a second one when the request is Closed.
-4. If the Excel/SharePoint step fails, the PCV stays posted and the requestor, Finance or an administrator retries.
+4. If the Excel/SharePoint step fails, the PCV stays posted and the requestor or an administrator retries.
 5. The approver cannot be the requestor, and each receipt is at most RM 250, as the form's notes say. A form holds 7 receipts.
 6. The book goes down when the PCV is posted, before the cash is released.
 

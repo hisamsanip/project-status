@@ -1,7 +1,7 @@
 # Tunai: e-sign process flow (PCRF)
 
 **What it shows:** how the Petty Cash Request Form is signed inside Tunai, from the requestor's signature to the approver's
-decision. It stops where the signed form is handed to Finance for the PCV (that part is in
+decision. It stops where the approval pack is printed and handed to Finance for the PCV (that part is in
 [the full process flow](./tunai-claim-process-flow.md)).
 
 ![E-sign process flow](./tunai-e-sign-process-flow.png)

@@ -59,9 +59,10 @@ else (approve)
   :Check: only the chosen approver,\nrequest still Awaiting approval,\ndesignation and department filled in;
   :Lock the **approver signature**\nas a snapshot (same details); <<success>>
   :Status = **Approved**\nEmail the requestor; <<success>>
-  :Signed PCRF is ready:\nboth signatures with name,\ndesignation, date and time\n(download as PDF);
+  :Signed PCRF is ready:\nboth signatures with name,\ndesignation, date and time;
+  :Make the **approval pack**\n(signed PCRF + receipts, one PDF)\nand file it in SharePoint\nPetty Cash / yyyy-mm / PCRF no.; <<success>>
   |Requestor|
-  :Take the signed PCRF to Finance\nto get the PCV (manual,\nnext stage of the process); <<manual>>
+  :Download and print the pack,\ngive it to Finance for the PCV\n(manual, next stage); <<manual>>
   stop
 endif
 

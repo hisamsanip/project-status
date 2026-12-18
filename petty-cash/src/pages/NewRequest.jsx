@@ -81,7 +81,7 @@ export default function NewRequest({ user, reloadUser, onSent, go, from }) {
     <Card style={{ display: 'grid', gap: 12, maxWidth: 560, margin: '0 auto' }} data-testid="sent">
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', color: C.ok }}><CheckCircle2 aria-hidden /><h1 style={{ fontSize: 22, color: C.ink }}>Sent for approval</h1></div>
       <p style={{ margin: 0 }}><b>{sent.pcrf_no}</b> for <b className="tabular">{rm(sent.total)}</b> is signed by you and waiting for <b>{sent.approver_name}</b>. {sent.approver_name.split(' ')[0]} has been emailed.</p>
-      <p style={{ margin: 0, color: C.ink2 }}>When it is approved you will be told. Then take the signed form to Finance for the P.C.V., and upload the P.C.V. here.</p>
+      <p style={{ margin: 0, color: C.ink2 }}>When it is approved you will be told. Then download and print the approval pack, take it to Finance for the P.C.V., and upload the P.C.V. here.</p>
       <div className="row-wrap"><Button onClick={() => go('request', sent.id)}>View request</Button><Button kind="ghost" onClick={() => go('home')}>Home</Button></div>
     </Card>);
 
@@ -127,7 +127,7 @@ export default function NewRequest({ user, reloadUser, onSent, go, from }) {
 
       <Card style={{ display: 'grid', gap: 12 }}>
         <h2 style={{ fontSize: 18 }}>2. Who approves?</h2>
-        <Field label="Approver" id="ap" error={tried ? v.errors.approver : undefined} hint="Head of Department and/or Head of Finance. It cannot be you.">
+        <Field label="Approver" id="ap" error={tried ? v.errors.approver : undefined} hint="Your Head of Department. It cannot be you.">
           <select id="ap" value={approverId} onChange={(ev) => setApproverId(ev.target.value)}>
             <option value="">Choose…</option>{approvers.map((a) => <option key={a.id} value={a.id}>{a.full_name}{a.designation ? ` · ${a.designation}` : ''}</option>)}
           </select>

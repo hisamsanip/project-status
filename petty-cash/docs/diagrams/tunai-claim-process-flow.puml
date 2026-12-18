@@ -45,9 +45,10 @@ repeat
   |Approver|
 repeat while (Approved?) is (no) not (yes)
 |Tunai system|
-:Status = **Approved**\nSigned PCRF stored; <<success>>
+:Status = **Approved**\nMake the **approval pack**\n(signed PCRF + receipts, one PDF); <<success>>
+:File the approval pack in SharePoint\nPetty Cash / yyyy-mm / PCRF no.;
 |Team member|
-:Submit the approved PCRF\nto Finance for the PCV\n(manual, outside Tunai); <<manual>>
+:Download and print the pack,\ngive it to Finance for the PCV\n(manual, outside Tunai); <<manual>>
 :Receive the Petty Cash\nVoucher (PCV); <<manual>>
 repeat
   :Upload the PCV;
@@ -55,7 +56,7 @@ repeat
   :Read the PCV: P.C.V. no.,\ndate, amount;\nMatch it to the PCRF;
   backward:Show what does not match,\nask for the right PCV; <<error>>
 repeat while (PCV matches\nthe approved PCRF?) is (no) not (yes)
-:File the PCV and PCRF in\nSharePoint (Processed / yyyy-mm);
+:File the final pack (PCRF + PCV +\nreceipts) in the same SharePoint\nfolder: Petty Cash / yyyy-mm / PCRF no.;
 |Excel book + Seha|
 :Add row to **PCV Log**\nCredit = PCRF total;
 :**PCB Book (Auto)**\nshows the new balance;

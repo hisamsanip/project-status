@@ -33,13 +33,13 @@ export default function Manage({ user, settings, summary, reload, flash }) {
         <Card style={{ display: 'grid', gap: 12 }}>
           <h2 style={{ fontSize: 18 }}>Float and alerts</h2>
           <Field label="Total cash float (RM)" id="ff"><input id="ff" inputMode="decimal" value={cfg.float_amount} onChange={(e) => setCfg({ ...cfg, float_amount: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
-          <Field label="Low-balance alert (RM)" id="lb" hint="Seha and Finance are warned when cash in hand drops below this."><input id="lb" inputMode="decimal" value={cfg.low_balance} onChange={(e) => setCfg({ ...cfg, low_balance: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
+          <Field label="Low-balance alert (RM)" id="lb" hint="Seha is warned when cash in hand drops below this."><input id="lb" inputMode="decimal" value={cfg.low_balance} onChange={(e) => setCfg({ ...cfg, low_balance: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
           <Button kind="ghost" onClick={wrap(() => api.updateSettings({ float_amount: Number(cfg.float_amount), low_balance: Number(cfg.low_balance) }), 'Settings saved.')}>Save settings</Button>
         </Card>
       </div>
       <Card>
         <h2 style={{ fontSize: 18, marginBottom: 8 }}>People {pending.length > 0 && <Badge tone="warn">{pending.length} waiting</Badge>}</h2>
-        <p style={{ margin: '0 0 8px', color: C.ink2 }}>Approvers (Head of Department, Head of Finance) can be chosen to sign requests. Everyone needs a designation and department before they can sign.</p>
+        <p style={{ margin: '0 0 8px', color: C.ink2 }}>Approvers (the Heads of Department) can be chosen to sign requests. Everyone needs a designation and department before they can sign.</p>
         {people.length === 0 ? <p style={{ color: C.ink2 }}>No people yet.</p> : people.map((p) => <PersonRow key={p.id} p={p} isAdmin={isAdmin} me={user} wrap={wrap} loadPeople={loadPeople} />)}
       </Card>
     </div>
@@ -56,7 +56,7 @@ function PersonRow({ p, isAdmin, me, wrap, loadPeople }) {
         {isAdmin && p.id !== me.id ? (
           <>
             <select aria-label={`Role for ${p.full_name}`} value={p.role} onChange={(e) => wrap(() => api.setRole(p.id, e.target.value).then(loadPeople), 'Role updated.')()} style={{ width: 'auto', minWidth: 120 }}>
-              {['pending', 'staff', 'finance', 'admin'].map((r) => <option key={r} value={r}>{r}</option>)}
+              {['pending', 'staff', 'admin'].map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
             {p.role === 'pending' && <Button kind="ghost" onClick={wrap(() => api.rejectPerson(p.id).then(loadPeople), 'Request rejected.')}>Reject</Button>}
           </>

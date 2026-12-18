@@ -30,7 +30,7 @@ create trigger profiles_guard before update on public.profiles for each row exec
 create or replace function public.update_my_profile(p_designation text, p_department text, p_signature text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if public.my_role() not in ('staff','finance','admin') then raise exception 'This account is not approved yet.'; end if;
+  if public.my_role() not in ('staff','admin') then raise exception 'This account is not approved yet.'; end if;
   update public.profiles set
     designation = nullif(btrim(p_designation), ''),
     department = nullif(btrim(p_department), ''),
@@ -44,7 +44,7 @@ returns table (id uuid, full_name text, designation text, department text)
 language sql stable security definer set search_path = public as $$
   select p.id, p.full_name, p.designation, p.department
   from public.profiles p
-  where p.can_approve and p.role in ('staff','finance','admin') and public.my_role() in ('staff','finance','admin')
+  where p.can_approve and p.role in ('staff','admin') and public.my_role() in ('staff','admin')
   order by p.full_name;
 $$;
 
@@ -72,7 +72,10 @@ create table public.petty_cash_requests (
   pcv_posted_at timestamptz,
   ledger_entry_id uuid,
   cash_ack_at timestamptz,
-  pack_path text,                          -- merged PCRF + PCV + receipts, made by the server
+  pack_path text,                          -- final pack: signed PCRF + PCV + receipts, made when the PCV is posted
+  approval_pack_path text,                 -- approval pack: signed PCRF + receipts, made at approval for the requestor to print
+  approval_pack_link text,                 -- where it was filed in SharePoint (Petty Cash folder)
+  approval_pack_status text check (approval_pack_status in ('ok','failed')),
   supersedes_id uuid references public.petty_cash_requests(id),
   created_at timestamptz not null default now(),
   voided_by uuid references public.profiles(id),
@@ -90,7 +93,7 @@ create index request_requestor_idx on public.petty_cash_requests (requestor_id, 
 create index request_approver_idx on public.petty_cash_requests (approver_id, status);
 alter table public.petty_cash_requests enable row level security;
 create policy requests_read on public.petty_cash_requests for select to authenticated
-  using (requestor_id = auth.uid() or approver_id = auth.uid() or public.my_role() in ('finance','admin'));
+  using (requestor_id = auth.uid() or approver_id = auth.uid() or public.my_role() = 'admin');
 
 create table public.petty_cash_request_lines (
   id uuid primary key default gen_random_uuid(),
@@ -195,8 +198,8 @@ returns public.petty_cash_entries language plpgsql security definer set search_p
 declare r public.petty_cash_entries;
 begin
   perform set_config('app.actor', p_actor::text, true);
-  if (select role from public.profiles where id = p_actor) not in ('finance','admin') then
-    raise exception 'Only Finance or an Administrator can void an entry.'; end if;
+  if (select role from public.profiles where id = p_actor) <> 'admin' then
+    raise exception 'Only an Administrator can void an entry.'; end if;
   if length(btrim(coalesce(p_reason,''))) < 5 then raise exception 'Give a reason (at least 5 characters).'; end if;
   if exists (select 1 from public.petty_cash_entries where id = p_id and request_id is not null) then
     raise exception 'This entry belongs to a request. Void the request instead.'; end if;
@@ -212,7 +215,7 @@ language plpgsql security definer set search_path = public as $$
 declare p public.profiles;
 begin
   select * into p from public.profiles where id = p_id;
-  if p.id is null or p.role not in ('staff','finance','admin') then raise exception 'This account is not approved to use Tunai.'; end if;
+  if p.id is null or p.role not in ('staff','admin') then raise exception 'This account is not approved to use Tunai.'; end if;
   if nullif(btrim(coalesce(p.designation,'')),'') is null or nullif(btrim(coalesce(p.department,'')),'') is null then
     raise exception '% must add their designation and department in Profile first.', p_what; end if;
   return p;
@@ -226,7 +229,7 @@ begin
   me := public._need_person(p_actor, 'You');
   if p_approver = p_actor then raise exception 'You cannot approve your own request. Choose someone else.'; end if;
   select * into ap from public.profiles where id = p_approver;
-  if ap.id is null or not ap.can_approve or ap.role not in ('staff','finance','admin') then raise exception 'That person is not an approver.'; end if;
+  if ap.id is null or not ap.can_approve or ap.role not in ('staff','admin') then raise exception 'That person is not an approver.'; end if;
   if nullif(btrim(coalesce(ap.designation,'')),'') is null then raise exception 'The approver has not added their designation yet.'; end if;
   if p_signature is null or p_signature not like 'data:image/png;base64,%' then raise exception 'Sign the form before sending it.'; end if;
   if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) not between 1 and 7 then raise exception 'A request needs 1 to 7 receipts.'; end if;
@@ -318,14 +321,14 @@ begin
   return r;
 end $$;
 
--- Finance or an Administrator can void a request that was entered wrongly; any claim in the book is voided with it.
+-- An Administrator can void a request that was entered wrongly; any claim in the book is voided with it.
 create or replace function public.void_request(p_actor uuid, p_id uuid, p_reason text)
 returns public.petty_cash_requests language plpgsql security definer set search_path = public as $$
 declare r public.petty_cash_requests;
 begin
   perform set_config('app.actor', p_actor::text, true);
-  if (select role from public.profiles where id = p_actor) not in ('finance','admin') then
-    raise exception 'Only Finance or an Administrator can void a request.'; end if;
+  if (select role from public.profiles where id = p_actor) <> 'admin' then
+    raise exception 'Only an Administrator can void a request.'; end if;
   if length(btrim(coalesce(p_reason,''))) < 5 then raise exception 'Give a reason (at least 5 characters).'; end if;
   select * into r from public.petty_cash_requests where id = p_id for update;
   if r.id is null then raise exception 'Request not found.'; end if;

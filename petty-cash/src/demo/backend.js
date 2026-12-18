@@ -11,7 +11,6 @@ const squiggle = (c, k) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg
 const USERS = {
   'staff@demo': { id: 'u-staff', full_name: 'Nur Afiqah binti Ibrahim', email: 'staff@demo', role: 'staff', designation: 'Executive', department: 'Operations', can_approve: false, signature_png: null },
   'staff2@demo': { id: 'u-staff2', full_name: 'Hastika binti Sulaiman', email: 'staff2@demo', role: 'staff', designation: 'Admin Executive', department: 'Operations', can_approve: false, signature_png: squiggle('#14206b', 20) },
-  'finance@demo': { id: 'u-fin', full_name: 'Farah Nadia Zainol', email: 'finance@demo', role: 'finance', designation: 'Head of Finance', department: 'Finance', can_approve: true, signature_png: squiggle('#14206b', 35) },
   'admin@demo': { id: 'u-admin', full_name: 'Hisam Sanip', email: 'admin@demo', role: 'admin', designation: 'General Manager', department: 'Management', can_approve: true, signature_png: squiggle('#14206b', 5) },
   'anita@demo': { id: 'u-anita', full_name: 'Nor Anita', email: 'anita@demo', role: 'staff', designation: 'Head of Department', department: 'Operations', can_approve: true, signature_png: squiggle('#14206b', 50) },
   'pending@demo': { id: 'u-pend', full_name: 'Aiman Hakim', email: 'pending@demo', role: 'pending', designation: null, department: null, can_approve: false, signature_png: null },
@@ -44,7 +43,7 @@ db.sigs.push({ id: 's1', request_id: 'r1', role: 'requestor', signer_id: 'u-staf
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const need = (cond, msg) => { if (!cond) throw new Error(msg); };
-const isMgr = () => current && ['finance', 'admin'].includes(current.role);
+const isMgr = () => current && current.role === 'admin';
 const person = (id) => db.people.find((p) => p.id === id);
 const visible = (r) => r.requestor_id === current.id || r.approver_id === current.id || isMgr();
 const out = (o) => db.outbox.unshift({ at: now(), ...o });
@@ -53,7 +52,7 @@ const mail = (to, subject, body) => out({ kind: 'email', to: person(to)?.email |
 
 export async function getUser() { return current ? clone(current) : null; }
 export function onAuthChange(cb) { listeners.add(cb); return () => listeners.delete(cb); }
-export async function signIn(email) { await wait(200); const u = USERS[email.trim().toLowerCase()]; need(u, 'Demo accounts: staff@demo, staff2@demo, finance@demo, admin@demo, anita@demo, pending@demo (any password).'); current = u; notify(); }
+export async function signIn(email) { await wait(200); const u = USERS[email.trim().toLowerCase()]; need(u, 'Demo accounts: staff@demo, staff2@demo, admin@demo, anita@demo, pending@demo (any password).'); current = u; notify(); }
 export async function signUp({ full_name, email }) { await wait(200); const u = { id: 'u' + nextId++, full_name, email, role: 'pending', designation: null, department: null, can_approve: false, signature_png: null }; USERS[email] = u; db.people.unshift(u);
   out({ kind: 'email', to: 'Administrators', subject: `Access request: ${full_name}`, body: `${full_name} (${email}) asked for access to Tunai.` }); current = u; notify(); }
 export async function signOut() { current = null; notify(); }
@@ -80,7 +79,7 @@ export async function extractPcv(path, fileName, hint = {}) {
 export async function fileUrl() { return null; }
 
 // ── people / approvers ──
-export async function listApprovers() { return db.people.filter((p) => p.can_approve && ['staff', 'finance', 'admin'].includes(p.role)).map(({ id, full_name, designation, department }) => ({ id, full_name, designation, department })); }
+export async function listApprovers() { return db.people.filter((p) => p.can_approve && ['staff', 'admin'].includes(p.role)).map(({ id, full_name, designation, department }) => ({ id, full_name, designation, department })); }
 export async function listPeople() { need(isMgr(), 'Not allowed.'); return clone(db.people).map(({ signature_png, ...p }) => p); }
 export async function setRole(id, role) { need(current?.role === 'admin', 'Only an Administrator can change roles.'); need(id !== current.id, 'You cannot change your own role.'); person(id).role = role; }
 export async function updatePerson(id, patch) { need(current?.role === 'admin', 'Only an Administrator can do this.'); Object.assign(person(id), patch); }
@@ -96,7 +95,7 @@ export async function getRequest(id) {
 }
 export async function createRequest({ lines, approver_id, signature, supersedes_id }) {
   await wait(600);
-  need(current && ['staff', 'finance', 'admin'].includes(current.role), 'This account is not approved to use Tunai.');
+  need(current && ['staff', 'admin'].includes(current.role), 'This account is not approved to use Tunai.');
   need(current.designation && current.department, 'You must add your designation and department in Profile first.');
   need(approver_id !== current.id, 'You cannot approve your own request. Choose someone else.');
   const ap = person(approver_id); need(ap && ap.can_approve, 'That person is not an approver.');
@@ -128,7 +127,11 @@ export async function decideRequest({ id, decision, signature, reason }) {
     need(signature, 'Sign the form to approve it.');
     db.sigs.push({ id: id + 'a', request_id: id, role: 'approver', signer_id: current.id, signer_name: formatPersonName(current.full_name), designation: current.designation, signature_png: signature, signed_at: now() });
     r.status = STATUS.APPROVED; r.decided_at = now();
-    mail(r.requestor_id, `${r.pcrf_no} approved`, `${r.approver_name} approved ${r.pcrf_no} (${rm(r.total)}). Take the signed form to Finance to get the P.C.V., then upload the P.C.V. in Tunai.`);
+    const n = db.lines.filter((l) => l.request_id === id).length, folder = `Petty Cash/${r.request_date.slice(0, 7)}/${r.pcrf_no}`;
+    Object.assign(r, { approval_pack_path: `packs/${id}-approval.pdf`, approval_pack_status: 'ok', approval_pack_link: `https://sharepoint.example/${folder}/${r.pcrf_no}_1-approval-pack.pdf` });
+    out({ kind: 'file', title: `Approval pack filed in SharePoint (${r.pcrf_no})`, filedAs: `${folder}/${r.pcrf_no}_1-approval-pack.pdf`,
+      pack: `One PDF to print: ${r.pcrf_no} (signed by ${r.requestor_name} and ${r.approver_name}) + ${n} receipt${n > 1 ? 's' : ''}` });
+    mail(r.requestor_id, `${r.pcrf_no} approved`, `${r.approver_name} approved ${r.pcrf_no} (${rm(r.total)}). Open the request, download the approval pack (signed form and receipts), print it and give it to Finance to get the P.C.V. Then upload the P.C.V. in Tunai.`);
   } else {
     need((reason || '').trim().length >= 5, 'Give a reason (at least 5 characters).');
     r.status = STATUS.REJECTED; r.decided_at = now(); r.reject_reason = reason.trim();
@@ -137,6 +140,13 @@ export async function decideRequest({ id, decision, signature, reason }) {
   return { request: clone(r), email: 'sent' };
 }
 export async function downloadPcrf() { throw new Error('PDF download is not available in test mode.'); }
+export async function downloadApprovalPack(id) {
+  await wait(300);
+  const r = db.requests.find((x) => x.id === id); need(r && visible(r), 'Request not found.');
+  need([STATUS.APPROVED, STATUS.PCV, STATUS.CLOSED].includes(r.status), 'The approval pack is made once the request is approved.');
+  return { demo: true, pages: 1 + db.lines.filter((l) => l.request_id === id).length };
+}
+export async function refileApprovalPack(id) { await wait(300); const r = db.requests.find((x) => x.id === id); need(r, 'Request not found.'); r.approval_pack_status = 'ok'; }
 
 export async function postPcv({ id, pcv_ref, pcv_date, pcv_amount }) {
   await wait(800);
@@ -155,10 +165,10 @@ export async function postPcv({ id, pcv_ref, pcv_date, pcv_amount }) {
   db.entries.push(e);
   Object.assign(r, { status: STATUS.PCV, pcv_ref: e.pcv_ref, pcv_date, pcv_amount: Number(pcv_amount), pcv_posted_at: now(), ledger_entry_id: e.id, pack_path: `packs/${id}.pdf` });
   const after = summaryNow();
-  const month = pcv_date.slice(0, 7), fileName = `${r.pcrf_no}_${e.pcv_ref}_${pcv_date}_${safeFilePart(r.requestor_name)}.pdf`;
+  const month = r.request_date.slice(0, 7), fileName = `${r.pcrf_no}_2-final-pack_PCV-${safeFilePart(e.pcv_ref)}.pdf`;
   out({ kind: 'excel', title: 'Row added to PCV Log (PETTY CASH BOOK-Hisam.xlsx)',
     rows: { Date: pcv_date, 'PCV Ref': e.pcv_ref, Payee: r.requestor_name, Debit: '', Credit: Number(r.total).toFixed(2), Status: 'Approved', 'Document Link': fileName, 'Uploaded By': current.full_name, 'Review Note': `${r.pcrf_no}: requested by ${r.requestor_name}, approved by ${r.approver_name}, PCV uploaded by ${current.full_name}.` },
-    filedAs: `Petty Cash/Processed/${month}/${fileName}`, pack: `One PDF: ${r.pcrf_no} (signed) + PCV ${e.pcv_ref} + ${lines.length} receipt${lines.length > 1 ? 's' : ''}` });
+    filedAs: `Petty Cash/${month}/${r.pcrf_no}/${fileName}`, pack: `Final pack, one PDF: ${r.pcrf_no} (signed) + PCV ${e.pcv_ref} + ${lines.length} receipt${lines.length > 1 ? 's' : ''}` });
   out({ kind: 'seha', title: `Petty cash ${r.pcrf_no} PCV ${e.pcv_ref}: ${rm(r.total)} (${r.requestor_name})`,
     rows: { Requestor: r.requestor_name, 'P.C.V.': e.pcv_ref, Purpose: e.purpose, Amount: rm(r.total), 'Approved by': r.approver_name, 'Balance before': rm(before.cashInHand), 'Balance now': `${rm(after.cashInHand)} of ${rm(after.float)} (${after.pctLeft}% left)`,
       Alert: after.low ? `⚠ Below the ${rm(after.lowThreshold)} alert level. Ask Finance for a top-up.` : 'None', Next: 'Cash is released by Finance. Waiting for the requestor to confirm receipt.' } });
@@ -175,7 +185,7 @@ export async function acknowledgeCash(id) {
 }
 export async function retrySync() { await wait(300); }
 export async function voidRequest(id, reason) {
-  need(isMgr(), 'Only Finance or an Administrator can void a request.'); need((reason || '').trim().length >= 5, 'Give a reason (at least 5 characters).');
+  need(isMgr(), 'Only an Administrator can void a request.'); need((reason || '').trim().length >= 5, 'Give a reason (at least 5 characters).');
   const r = db.requests.find((x) => x.id === id); need(r, 'Request not found.');
   need(![STATUS.VOIDED, STATUS.REJECTED].includes(r.status), `A ${r.status.toLowerCase()} request does not need voiding.`);
   if (r.ledger_entry_id) { const e = db.entries.find((x) => x.id === r.ledger_entry_id); e.status = 'Voided'; e.void_reason = reason.trim();
@@ -185,19 +195,19 @@ export async function voidRequest(id, reason) {
 }
 
 // ── the book ──
-export async function listEntries() { await wait(80); need(isMgr() || (current?.can_approve && ['staff', 'finance', 'admin'].includes(current.role)), 'Not allowed.'); return clone(db.entries).sort((a, b) => (b.entry_date + b.created_at).localeCompare(a.entry_date + a.created_at)); }
+export async function listEntries() { await wait(80); need(isMgr() || (current?.can_approve && ['staff', 'admin'].includes(current.role)), 'Not allowed.'); return clone(db.entries).sort((a, b) => (b.entry_date + b.created_at).localeCompare(a.entry_date + a.created_at)); }
 export async function getTotals() { return totalsOf(db.entries); }
 export async function getSettings() { return clone(db.settings); }
-export async function updateSettings(patch) { need(isMgr(), 'Only Finance or an Administrator can change settings.'); Object.assign(db.settings, patch); }
+export async function updateSettings(patch) { need(isMgr(), 'Only an Administrator can change settings.'); Object.assign(db.settings, patch); }
 export async function voidEntry(id, reason) {
-  need(isMgr(), 'Only Finance or an Administrator can void an entry.'); need(reason.trim().length >= 5, 'Give a reason (at least 5 characters).');
+  need(isMgr(), 'Only an Administrator can void an entry.'); need(reason.trim().length >= 5, 'Give a reason (at least 5 characters).');
   const e = db.entries.find((x) => x.id === id);
   need(!e.request_id, 'This entry belongs to a request. Void the request instead.');
   e.status = 'Voided'; e.void_reason = reason;
   out({ kind: 'seha', title: `Voided: ${e.pcv_ref || e.payee}`, rows: { Reason: reason, 'Balance now': rm(summaryNow().cashInHand) } });
 }
 export async function addTopup({ entry_date, pcv_ref, amount, note }) {
-  need(isMgr(), 'Only Finance or an Administrator can record a top-up.'); need(amount > 0, 'Enter an amount above RM 0.00.');
+  need(isMgr(), 'Only an Administrator can record a top-up.'); need(amount > 0, 'Enter an amount above RM 0.00.');
   db.entries.push({ id: 'e' + nextId++, entry_type: 'topup', entry_date, pcv_ref, payee: note || 'Petty Cash Replenishment', amount, status: 'Posted', sync_status: 'synced', created_by: current.id, created_at: now() });
   const s = summaryNow();
   out({ kind: 'seha', title: `Top-up recorded: ${rm(amount)}`, rows: { 'Balance now': `${rm(s.cashInHand)} of ${rm(s.float)}` } });
