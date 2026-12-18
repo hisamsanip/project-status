@@ -13,8 +13,10 @@ by the user outside Tunai.
 ## Status of one request
 ![PCRF status](./tunai-pcrf-status.png)
 
-`Awaiting approval` → `Approved` → `PCV received` → `Closed`. A rejected PCRF goes back to the requestor and returns to
-`Awaiting approval`. **Sync pending** is a flag, not a status: it means the book was not updated and an administrator retries.
+`Awaiting approval` → `Approved` → `PCV received` → `Closed`. A **rejected** PCRF is final and kept for the record; the
+requestor sends a new PCRF made from a copy of it (linked to the old one). Finance or an administrator can **void** a request at
+any step before it is rejected, with a reason; a posted PCV is then voided in the book too. **Sync pending** is a flag, not a
+status: it means the Excel/SharePoint step failed and can be retried.
 
 ## New team member access (unchanged)
 ![Access request](./tunai-access-request.png)
@@ -26,19 +28,19 @@ by the user outside Tunai.
 * Three loops: fix the form rules, approver rejects, and the PCV does not match the PCRF.
 * The book is updated when the PCV is uploaded, **before** the cash is released. Seha sees the balance at that point.
 
-## Assumptions to confirm
-1. **Tunai circulates the PCRF** for signature (requestor first, then approver) and records the approval. Whether people
-   sign by e-signature, as in the sample form, or print and sign is not decided.
-2. **Matching:** the PCV amount must equal the PCRF total. A mismatch asks the user to upload the right PCV.
-3. **Seha** gets one inbox page when the book is updated (amount and balance, low-balance flag) and the same page is
-   marked *Closed* when the user acknowledges the cash.
-4. If the book update fails, an **administrator** retries (Finance is outside the system).
-5. The approver cannot be the requestor, and each receipt line is at most RM 250, as the form's notes say.
+## Decisions (built in Tunai)
+1. **Tunai handles the signing.** Each person saves a signature, designation and department once. The requestor signs when sending;
+   the approver is emailed and signs or rejects in the app. Signatures are stored as snapshots and the PDF is made on the server.
+2. **Matching:** the PCV amount must equal the PCRF total, otherwise the PCV is refused and the user uploads the right one.
+3. **Seha** gets one inbox page when the PCV is posted (amount, balance, low-balance flag) and a second one when the request is Closed.
+4. If the Excel/SharePoint step fails, the PCV stays posted and the requestor, Finance or an administrator retries.
+5. The approver cannot be the requestor, and each receipt is at most RM 250, as the form's notes say. A form holds 7 receipts.
+6. The book goes down when the PCV is posted, before the cash is released.
 
-## Not yet changed
-The Tunai app, database and flow documents in this repository follow the **previous** process (upload a voucher, then post
-straight to the book). They need to be revised to match this flow. A PCRF has several receipt lines (the sample has two of
-RM 120.00, total RM 240.00), so one request becomes several lines, not one claim.
+## Still to confirm
+* A sample of the Finance PCV, to tune its reading.
+* The PFMSB logo file for the PDF header (text is used for now).
+* Whether Heads of Department who approve are all set up as **Approver** in Manage.
 
 ## Files
 `.puml` sources and `.svg` vector versions sit beside each image. The earlier "Finance actions" diagram was removed

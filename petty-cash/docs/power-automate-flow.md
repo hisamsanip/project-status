@@ -1,9 +1,9 @@
 # Power Automate flow: "Tunai – Post to Petty Cash Book"
 
-Tunai sends each claim, top-up and void to this flow. The flow files the voucher in SharePoint and writes to the
+Tunai sends each claim, top-up and void to this flow. A claim is sent when the requestor uploads the PCV Finance issued. The flow files the payment pack in SharePoint and writes to the
 `PCV Log` table (`tblPCV`) in **PETTY CASH BOOK-Hisam.xlsx**. The sheet `PCB Book (Auto)` then shows it with a running
 balance. This replaces the "drop a file in Inbox + AI Builder" trigger in the workbook's *Flow Build Steps* sheet:
-Tunai already read the voucher and the uploader already checked it, so AI Builder is not needed.
+Tunai already read the documents, the requestor checked them and the approver signed, so AI Builder is not needed.
 
 **Licence:** the trigger *When an HTTP request is received* is a premium connector. Ask IT to confirm you have it.
 **Build it as:** an *Instant cloud flow*, owned by a person or service account that can edit the workbook.
@@ -13,7 +13,7 @@ Tunai already read the voucher and the uploader already checked it, so AI Builde
 
 ```json
 { "type": "object", "properties": {
-  "kind": {"type":"string"}, "entry_id": {"type":"string"}, "date": {"type":"string"}, "pcv_ref": {"type":"string"},
+  "kind": {"type":"string"}, "entry_id": {"type":"string"}, "pcrf_no": {"type":"string"}, "date": {"type":"string"}, "pcv_ref": {"type":"string"},
   "payee": {"type":"string"}, "merchant": {"type":"string"}, "receipt_no": {"type":"string"}, "purpose": {"type":"string"},
   "amount": {"type":"number"}, "approved_by": {"type":"string"}, "uploaded_by": {"type":"string"},
   "month_folder": {"type":"string"}, "file_name": {"type":"string"}, "file_url": {"type":"string"},
@@ -30,11 +30,13 @@ Copy the generated **HTTP POST URL** into the Supabase secret `FLOW_URL`. Settin
 ## Step 1: Switch on `kind`
 
 ### Case `claim`
+`review_note` carries the PCRF number, requestor, approver and who uploaded the PCV. `pcrf_no` is also sent on its own.
+
 | # | Action | Settings |
 |---|---|---|
-| 1 | **HTTP** (GET) | URI: `file_url` from the trigger. This is a one-hour private link to the voucher. |
+| 1 | **HTTP** (GET) | URI: `file_url` from the trigger. This is a one-hour private link to the **payment pack**: one PDF with the signed PCRF, the PCV and every receipt. |
 | 2 | **SharePoint – Create new folder** | Site `https://prma.sharepoint.com/sites/FMD`, library *Internal Dept Shared Documents*, path `01-Administration/25_Petty Cash/Processed/` + `month_folder`. It may fail if the folder exists; that is fine. |
-| 3 | **SharePoint – Create file** | Same folder. *Configure run after*: tick *is successful* **and** *has failed* for step 2. File name: `file_name`. File content: **Body** of step 1. |
+| 3 | **SharePoint – Create file** | Same folder. *Configure run after*: tick *is successful* **and** *has failed* for step 2. File name: `file_name` (looks like `PCRF-00002_92200027_2026-12-16_Nur-Afiqah-binti-Ibrahim.pdf`). File content: **Body** of step 1. |
 | 4 | **Excel Online (Business) – Add a row into a table** | File `PETTY CASH BOOK-Hisam.xlsx`, table `tblPCV`. Mapping below. |
 | 5 | **Response** 200 | `{"document_link": <Link to item from step 3>, "row_ref": <Entry No from step 4, if shown>}` |
 
@@ -49,7 +51,7 @@ Check the library name and folder with the folder picker; the path above is the 
 | Payee | `triggerBody()?['payee']` |
 | Debit | *(empty)* |
 | Credit | `triggerBody()?['amount']` |
-| Status | `Approved` (typed). The uploader has reviewed it and named an approver. |
+| Status | `Approved` (typed). The PCRF was signed by the requestor and approved by a named approver. |
 | Document Link | Link to item from step 3 |
 | Uploaded By | `triggerBody()?['uploaded_by']` |
 | Uploaded On | `div(sub(ticks(convertFromUtc(utcNow(),'Singapore Standard Time')),ticks('1899-12-30')),864000000000)` |
@@ -71,10 +73,12 @@ Only step 4, with **Debit** = `amount`, **Credit** empty, **Payee** = `payee`, *
 
 ## What Tunai does with the answer
 * HTTP 200: the entry is marked **synced** and `document_link` is stored.
-* Any other answer: the claim stays **posted** (cash is already counted), the entry shows **Sync pending** and Seha is still told.
-  Finance can retry from the app once the flow is fixed.
+* Any other answer: the claim stays **posted** (cash is already counted), the request shows **Try again** and Seha is still told.
+  The requestor, Finance or an administrator can retry from the request page once the flow is fixed.
 
 ## One-minute test
-In Tunai (live), upload any test voucher named `99999999_test.pdf` for RM 1.00, approver = someone else. Expected within a minute:
-a row in `PCV Log` with Status **Approved**; the file in `Processed/<yyyy-mm>/`; the same row in `PCB Book (Auto)`; a new page in
-Seha's Notion inbox. Then in Tunai: Claims ▸ Void it (reason "test"). The row turns **Rejected**. Clean up the test file.
+In Tunai (live), make a test request for RM 1.00 with one receipt, approver = someone else. Sign and approve it. Upload any file named
+`99999999_test.pdf` as the PCV (type RM 1.00 if it is not read). Expected within a minute: a row in `PCV Log` with Status **Approved**;
+the pack PDF in `Processed/<yyyy-mm>/` (open it: signed PCRF, PCV, receipt); the same row in `PCB Book (Auto)`; a new page in Seha's
+Notion inbox. Tap *I received RM 1.00*: a second Notion page (type Closed). Then as Finance or administrator open the request and
+choose **Void this request** (reason "test"): the row turns **Rejected**. Clean up the test file.

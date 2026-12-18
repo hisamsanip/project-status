@@ -35,9 +35,13 @@ state "PCV received" as PR
 state "Closed" as CL <<done>>
 [*] --> AA : receipts uploaded,\nPCRF created
 AA --> RJ : approver rejects\n(reason given)
-RJ --> AA : requestor fixes\nand resubmits
+RJ --> [*] : requestor sends a new PCRF\n(a copy of this one, kept linked)
 AA --> AP : requestor and approver\nhave signed
 AP --> PR : PCV uploaded and matched,\nbook updated, Seha told
 PR --> CL : requestor acknowledges\nreceipt of the cash
 CL --> [*]
+state "Voided" as VD <<bad>>
+AP --> VD : Finance or admin voids,\nreason given
+PR --> VD : same (the book entry\nis voided too)
+VD --> [*]
 @enduml
