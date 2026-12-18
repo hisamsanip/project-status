@@ -1,0 +1,73 @@
+@startuml
+title Tunai: how a petty cash request is e-signed (PCRF)
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #555555
+skinparam ArrowFontSize 11
+skinparam activity {
+  BackgroundColor #F3F7F6
+  BorderColor #0F6B5C
+  DiamondBackgroundColor #FFF1D6
+  DiamondBorderColor #B86E00
+  BackgroundColor<<manual>> #E3EEFB
+  BorderColor<<manual>> #2F6FB5
+  BackgroundColor<<success>> #DDF4E7
+  BackgroundColor<<error>> #FFE9E9
+  BorderColor<<error>> #B3261E
+}
+skinparam swimlane {
+  TitleFontSize 12
+  BorderColor #9DB5AE
+}
+
+|Requestor|
+start
+:Set up once in **Profile**:\ndesignation, department,\ndraw a signature (saved);
+:Review the filled-in PCRF\nand choose the approver;
+repeat
+  :Sign with the saved signature\nor draw a new one,\nthen **Sign and send**;
+  |Tunai system|
+  :Check before sending:\n• designation and department filled in\n• approver is an Approver, not the requestor\n• each receipt up to RM 250, receipt attached\n• a signature is present;
+  |Requestor|
+  backward:Fix the highlighted items; <<error>>
+  |Tunai system|
+repeat while (All checks pass?) is (no) not (yes)
+:Create **PCRF-nnnnn**\nStatus = **Awaiting approval**;
+:Lock the **requestor signature**\nas a snapshot: name, designation,\nsignature image, date and time (UTC+08:00); <<success>>
+:Email the approver with a link,\nand list it under **Needs your action**;
+note right
+  If the email fails, the request
+  is still sent. The approver
+  sees it in the app.
+end note
+|Approver|
+:Open the request and\ncheck the PCRF and receipts;
+if (Decision?) then (reject)
+  :Give a reason\n(at least 5 characters);
+  |Tunai system|
+  :Status = **Rejected**\nForm stamped REJECTED, kept on record; <<error>>
+  :Email the requestor with the reason;
+  |Requestor|
+  :Send a **new PCRF**\n(a copy of the rejected one,\nlinked to it);
+  stop
+else (approve)
+  |Approver|
+  :Sign with the saved signature\nor draw a new one,\nthen **Sign and approve**;
+  |Tunai system|
+  :Check: only the chosen approver,\nrequest still Awaiting approval,\ndesignation and department filled in;
+  :Lock the **approver signature**\nas a snapshot (same details); <<success>>
+  :Status = **Approved**\nEmail the requestor; <<success>>
+  :Signed PCRF is ready:\nboth signatures with name,\ndesignation, date and time\n(download as PDF);
+  |Requestor|
+  :Take the signed PCRF to Finance\nto get the PCV (manual,\nnext stage of the process); <<manual>>
+  stop
+endif
+
+legend bottom
+  <back:#E3EEFB>  Manual step, outside Tunai  </back>   <back:#DDF4E7>  Signature or status recorded  </back>   <back:#FFE9E9>  Problem path  </back>
+  Signatures are locked once given. Editing a profile later never changes a form already signed.
+  Every signing and decision is written to the audit log.
+endlegend
+@enduml
