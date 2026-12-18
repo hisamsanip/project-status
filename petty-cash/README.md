@@ -1,6 +1,6 @@
 # Tunai: petty cash requests by PFMSB
 
-Upload receipts. Tunai fills in the **Petty Cash Request Form (PCRF)**, the requestor and the approver sign it in the app,
+Upload receipts. Tunai fills in the **Petty Cash Request Form (PCRF)**, the requestor and the approver sign it in the app (each draws a signature once in Profile; **Send** and **Approve** then sign automatically),
 Tunai then makes an **approval pack** (signed PCRF + receipts, one PDF) for the requestor to print and give to Finance. Finance does not use Tunai:
 they issue the **PCV** and the cash outside it. When the requestor uploads the PCV, Tunai updates the Petty Cash Book (Excel), files the final pack
 and tells Seha the balance. Every document is filed in the SharePoint Petty Cash folder. The requestor confirms the cash to close the request.

@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
 import { COLORS as C } from '../lib/colors.js';
 import { Card, Field, Button, Notice } from '../components/ui.jsx';
-import SignaturePanel from '../components/SignaturePanel.jsx';
+import SignatureSetup from '../components/SignatureSetup.jsx';
 import * as api from '../lib/backend.js';
 
 // What is printed next to your signature on every form you sign. Changing it later never alters forms already signed.
 export default function Profile({ user, reloadUser, flash }) {
   const [designation, setDesignation] = useState(user.designation || '');
   const [department, setDepartment] = useState(user.department || '');
-  const [sig, setSig] = useState(user.signature_png);
-  const [keep, setKeep] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
@@ -17,7 +15,7 @@ export default function Profile({ user, reloadUser, flash }) {
     setTried(true); setErr('');
     if (!designation.trim() || !department.trim()) return;
     setBusy(true);
-    try { await api.updateProfile({ designation, department, signature: keep && sig ? sig : undefined }); await reloadUser(); flash('Profile saved.'); } catch (x) { setErr(x.message); } finally { setBusy(false); }
+    try { await api.updateProfile({ designation, department }); await reloadUser(); flash('Profile saved.'); } catch (x) { setErr(x.message); } finally { setBusy(false); }
   }
   return (
     <div style={{ display: 'grid', gap: 16, maxWidth: 640 }}>
@@ -29,10 +27,10 @@ export default function Profile({ user, reloadUser, flash }) {
           <Field label="Department" id="pdp" error={tried && !department.trim() ? 'Enter your department.' : undefined} hint="Printed on the form header."><input id="pdp" value={department} onChange={(e) => setDepartment(e.target.value)} /></Field>
         </div>
         <h2 style={{ fontSize: 18, marginTop: 4 }}>Your signature</h2>
-        <p style={{ margin: 0, color: C.ink2 }}>Saved once, used whenever you sign a request or approve one. Only you can sign with it.</p>
-        <SignaturePanel saved={user.signature_png} onChange={setSig} onSave={setKeep} defaultKeep />
+        <p style={{ margin: 0, color: C.ink2 }}>Draw it once. Tunai signs with it automatically when you send a request or approve one. Only you can use it.</p>
+        <SignatureSetup user={user} reloadUser={reloadUser} flash={flash} />
         {err && <Notice tone="bad">{err}</Notice>}
-        <div><Button onClick={save} busy={busy}>Save profile</Button></div>
+        <div><Button onClick={save} busy={busy}>Save designation and department</Button></div>
       </Card>
     </div>
   );

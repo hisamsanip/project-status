@@ -23,13 +23,14 @@ Deno.serve(async (req) => {
       const total = lines.reduce((s: number, l: any) => s + Math.round(Number(l.amount || 0) * 100), 0) / 100;
       const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
       const request = { pcrf_no: '(not numbered yet)', request_date: today, requestor_name: me.full_name, requestor_department: me.department ?? '', approver_name: ap.full_name, total, status: 'Awaiting approval' };
-      const sigs = typeof p.signature === 'string' && p.signature.startsWith('data:image/png;base64,')
-        ? [{ role: 'requestor', signer_name: me.full_name, designation: me.designation ?? '', signature_png: p.signature, signed_at: new Date().toISOString() }] : [];
+      // The preview shows the saved signature that Send will apply. The browser never sends a signature.
+      const sigs = me.signature_png ? [{ role: 'requestor', signer_name: me.full_name, designation: me.designation ?? '', signature_png: me.signature_png, signed_at: new Date().toISOString() }] : [];
       return json({ pdf: toB64(await buildPcrf(request, lines, sigs, { preview: true })) });
     }
 
     if (p.action === 'create') {
-      const { data: r, error } = await admin.rpc('create_pcrf', { p_actor: user.id, p_approver: p.approver_id, p_lines: p.lines, p_signature: p.signature, p_supersedes: p.supersedes_id ?? null });
+      if (!me.signature_png) return fail('Create your signature in Profile first.');
+      const { data: r, error } = await admin.rpc('create_pcrf', { p_actor: user.id, p_approver: p.approver_id, p_lines: p.lines, p_signature: me.signature_png, p_supersedes: p.supersedes_id ?? null });
       if (error) return fail(error.message);
       let email = 'skipped';
       try {
@@ -42,7 +43,8 @@ Deno.serve(async (req) => {
     }
 
     if (p.action === 'decide') {
-      const { data: r, error } = await admin.rpc('decide_pcrf', { p_actor: user.id, p_id: p.id, p_decision: p.decision, p_signature: p.signature ?? null, p_reason: p.reason ?? null });
+      if (p.decision === 'approve' && !me.signature_png) return fail('Create your signature in Profile first.');
+      const { data: r, error } = await admin.rpc('decide_pcrf', { p_actor: user.id, p_id: p.id, p_decision: p.decision, p_signature: p.decision === 'approve' ? me.signature_png : null, p_reason: p.reason ?? null });
       if (error) return fail(error.message);
       let email = 'skipped', pack: 'ok' | 'failed' | 'none' = 'none';
       // Approved: make the pack the requestor prints for Finance, and file it in SharePoint. A failure here never undoes the approval.

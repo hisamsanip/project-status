@@ -93,13 +93,13 @@ export async function getRequest(id) {
   const entry = request.ledger_entry_id ? db.entries.find((e) => e.id === request.ledger_entry_id) : null;
   return clone({ request, lines: db.lines.filter((l) => l.request_id === id).sort((a, b) => a.line_no - b.line_no), sigs: db.sigs.filter((s) => s.request_id === id), entry });
 }
-export async function createRequest({ lines, approver_id, signature, supersedes_id }) {
+export async function createRequest({ lines, approver_id, supersedes_id }) {
   await wait(600);
   need(current && ['staff', 'admin'].includes(current.role), 'This account is not approved to use Tunai.');
   need(current.designation && current.department, 'You must add your designation and department in Profile first.');
   need(approver_id !== current.id, 'You cannot approve your own request. Choose someone else.');
   const ap = person(approver_id); need(ap && ap.can_approve, 'That person is not an approver.');
-  need(signature, 'Sign the form before sending it.');
+  const signature = current.signature_png; need(signature, 'Create your signature in Profile first.');
   need(lines.length >= 1 && lines.length <= MAX_LINES, `A request needs 1 to ${MAX_LINES} receipts.`);
   lines.forEach((l) => need(Number(l.amount) > 0 && toSen(l.amount) <= toSen(MAX_PER_CLAIM), `One receipt cannot exceed RM ${MAX_PER_CLAIM.toFixed(2)}.`));
   if (supersedes_id) {
@@ -117,14 +117,14 @@ export async function createRequest({ lines, approver_id, signature, supersedes_
   mail(approver_id, `Please sign ${r.pcrf_no}: ${rm(total)} petty cash request from ${r.requestor_name}`, `${r.requestor_name} (${r.requestor_department}) asks you to approve ${r.pcrf_no} for ${rm(total)}. Open the request, check the receipts, then sign or reject it.`);
   return { request: clone(r), email: 'sent' };
 }
-export async function decideRequest({ id, decision, signature, reason }) {
+export async function decideRequest({ id, decision, reason }) {
   await wait(500);
   const r = db.requests.find((x) => x.id === id); need(r, 'Request not found.');
   need(r.approver_id === current.id, 'Only the chosen approver can decide this request.');
   need(r.status === STATUS.AWAITING, `This request is already ${r.status.toLowerCase()}.`);
   if (decision === 'approve') {
     need(current.designation && current.department, 'You must add your designation and department in Profile first.');
-    need(signature, 'Sign the form to approve it.');
+    const signature = current.signature_png; need(signature, 'Create your signature in Profile first.');
     db.sigs.push({ id: id + 'a', request_id: id, role: 'approver', signer_id: current.id, signer_name: formatPersonName(current.full_name), designation: current.designation, signature_png: signature, signed_at: now() });
     r.status = STATUS.APPROVED; r.decided_at = now();
     const n = db.lines.filter((l) => l.request_id === id).length, folder = `Petty Cash/${r.request_date.slice(0, 7)}/${r.pcrf_no}`;

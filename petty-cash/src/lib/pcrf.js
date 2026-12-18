@@ -33,7 +33,7 @@ export function validateRequest({ lines, requestorId, approverId, hasSignature }
   });
   if (!approverId) errors.approver = 'Choose who will approve.';
   else if (approverId === requestorId) errors.approver = 'You cannot approve your own request. Choose someone else.';
-  if (!hasSignature) errors.signature = 'Sign the form before sending it.';
+  if (!hasSignature) errors.signature = 'Create your signature before sending.';
   const ok = !Object.keys(errors).length && lineErrors.every((e) => !Object.keys(e).length);
   return { ok, errors, lineErrors, warnings };
 }

@@ -7,12 +7,12 @@ import { ACCEPTED_TYPES, MAX_FILE_MB } from '../lib/constants.js';
 import { normaliseImage } from '../lib/image.js';
 import { Card, Field, Button, Notice, StatusBadge } from '../components/ui.jsx';
 import PcrfSheet from '../components/PcrfSheet.jsx';
-import SignaturePanel from '../components/SignaturePanel.jsx';
+import SignatureSetup from '../components/SignatureSetup.jsx';
 import * as api from '../lib/backend.js';
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kuala_Lumpur' }) : '');
 
-export default function RequestDetail({ id, user, summary, reload, go, flash }) {
+export default function RequestDetail({ id, user, summary, reload, reloadUser, go, flash }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
@@ -56,7 +56,7 @@ export default function RequestDetail({ id, user, summary, reload, go, flash }) 
       {entry?.sync_status === 'failed' && (
         <Notice tone="warn">The PCV is recorded and the balance is updated, but the Excel book or filing did not finish. {isMgr || r.requestor_id === user.id ? <button onClick={() => done(() => api.retrySync(r.id), () => 'Sent again.')} style={{ background: 'none', border: 0, padding: 0, color: C.brand, textDecoration: 'underline', fontWeight: 600 }}>Try again</button> : 'An administrator can try again.'}</Notice>)}
 
-      {act.key === 'decide' && <Decide r={r} user={user} done={done} />}
+      {act.key === 'decide' && <Decide r={r} user={user} done={done} reloadUser={reloadUser} go={go} />}
       {act.key === 'pcv' && packCard}
       {act.key === 'pcv' && <PcvForm r={r} user={user} summary={summary} done={done} />}
       {act.key === 'ack' && (
@@ -109,27 +109,26 @@ function OpenFile({ path }) {
   return <Button kind="ghost" style={{ minHeight: 40 }} busy={busy} onClick={async () => { setBusy(true); try { window.open(await api.fileUrl(path), '_blank', 'noopener'); } finally { setBusy(false); } }}><FileText size={16} aria-hidden />Open</Button>;
 }
 
-function Decide({ r, user, done }) {
+function Decide({ r, user, done, reloadUser, go }) {
   const [mode, setMode] = useState('approve');
-  const [sig, setSig] = useState(null);
-  const [keep, setKeep] = useState(false);
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
   const profileOk = user.designation && user.department;
+  const sig = user.signature_png; // drawn once on the profile; approving signs with it
   return (
     <Card style={{ display: 'grid', gap: 12 }} data-testid="decide-card">
       <h2 style={{ fontSize: 18 }}>Your decision</h2>
-      <p style={{ margin: 0, color: C.ink2 }}>Check the receipts below. Approving adds your signature to the form. Remember: a request cannot exceed RM250.00 per receipt, and the receipt must be attached.</p>
+      <p style={{ margin: 0, color: C.ink2 }}>Check the receipts below. Remember: a request cannot exceed RM250.00 per receipt, and the receipt must be attached.</p>
       <div role="radiogroup" aria-label="Decision" className="row-wrap">
-        <Button kind={mode === 'approve' ? 'primary' : 'ghost'} role="radio" aria-checked={mode === 'approve'} onClick={() => setMode('approve')}>Approve and sign</Button>
+        <Button kind={mode === 'approve' ? 'primary' : 'ghost'} role="radio" aria-checked={mode === 'approve'} onClick={() => setMode('approve')}>Approve</Button>
         <Button kind={mode === 'reject' ? 'danger' : 'ghost'} role="radio" aria-checked={mode === 'reject'} onClick={() => setMode('reject')}>Reject</Button>
       </div>
       {mode === 'approve' ? (
         <>
-          {!profileOk && <Notice tone="warn">Add your designation and department in Profile first. They are printed next to your signature.</Notice>}
-          <SignaturePanel saved={user.signature_png} onChange={setSig} onSave={setKeep} />
-          {tried && !sig && <span role="alert" style={{ color: C.danger, fontSize: 13 }}>Sign the form to approve it.</span>}
-          <div><Button disabled={!profileOk} onClick={() => { setTried(true); if (!sig) return; done(async () => { const out = await api.decideRequest({ id: r.id, decision: 'approve', signature: sig }); if (keep) { try { await api.updateProfile({ designation: user.designation, department: user.department, signature: sig }); } catch { /* optional */ } } return out; }, () => 'Approved. The requestor has been told.'); }}>Sign and approve</Button></div>
+          {!profileOk && <Notice tone="warn">Add your designation and department in <button onClick={() => go('profile')} style={{ background: 'none', border: 0, padding: 0, color: C.brand, textDecoration: 'underline', fontWeight: 600 }}>Profile</button> first. They are printed next to your signature.</Notice>}
+          {profileOk && !sig && <SignatureSetup user={user} reloadUser={reloadUser} />}
+          {sig && <p style={{ margin: 0, color: C.ink2 }} data-testid="sign-on-approve">Clicking <b>Approve</b> signs the form with your saved signature. <button onClick={() => go('profile')} style={{ background: 'none', border: 0, padding: 0, color: C.brand, textDecoration: 'underline', fontWeight: 600 }}>Change it in Profile</button></p>}
+          <div><Button disabled={!profileOk || !sig} onClick={() => done(() => api.decideRequest({ id: r.id, decision: 'approve' }), () => 'Approved and signed. The requestor has been told.')}>Approve and sign</Button></div>
         </>
       ) : (
         <>

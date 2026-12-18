@@ -12,7 +12,7 @@ export default function BalanceCard({ s, compact }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.ink2, fontSize: 13, fontWeight: 600 }}>
         <Wallet size={16} aria-hidden /> Cash in hand
       </div>
-      <div className="tabular" style={{ fontFamily: 'Bricolage Grotesque', fontSize: compact ? 30 : 38, fontWeight: 700, margin: '4px 0 10px' }}>{rm(s.cashInHand)}</div>
+      <div className="tabular" style={{ fontFamily: 'var(--font-brand)', fontSize: compact ? 30 : 38, fontWeight: 700, margin: '4px 0 10px' }}>{rm(s.cashInHand)}</div>
       <div role="progressbar" aria-valuenow={s.pctLeft} aria-valuemin={0} aria-valuemax={100} aria-label="Petty cash left" style={{ height: 8, background: C.line, borderRadius: 99, overflow: 'hidden' }}>
         <div style={{ width: `${s.pctLeft}%`, height: '100%', background: bar }} />
       </div>

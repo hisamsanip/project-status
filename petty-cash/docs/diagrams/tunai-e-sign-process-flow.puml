@@ -24,12 +24,12 @@ skinparam swimlane {
 
 |Requestor|
 start
-:Set up once in **Profile**:\ndesignation, department,\ndraw a signature (saved);
+:Set up once in **Profile**:\ndesignation, department,\ndraw a signature (saved, drawn only once);
 :Review the filled-in PCRF\nand choose the approver;
 repeat
-  :Sign with the saved signature\nor draw a new one,\nthen **Sign and send**;
+  :Click **Send for approval**\n(no drawing: Tunai signs with\nthe saved signature);
   |Tunai system|
-  :Check before sending:\n• designation and department filled in\n• approver is an Approver, not the requestor\n• each receipt up to RM 250, receipt attached\n• a signature is present;
+  :Check before sending:\n• designation and department filled in\n• approver is an Approver, not the requestor\n• each receipt up to RM 250, receipt attached\n• a saved signature exists on the profile\n  (the page never sends a signature);
   |Requestor|
   backward:Fix the highlighted items; <<error>>
   |Tunai system|
@@ -54,7 +54,7 @@ if (Decision?) then (reject)
   stop
 else (approve)
   |Approver|
-  :Sign with the saved signature\nor draw a new one,\nthen **Sign and approve**;
+  :Click **Approve and sign**\n(Tunai signs with the saved signature);
   |Tunai system|
   :Check: only the chosen approver,\nrequest still Awaiting approval,\ndesignation and department filled in;
   :Lock the **approver signature**\nas a snapshot (same details); <<success>>

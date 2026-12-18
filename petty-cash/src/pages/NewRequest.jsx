@@ -7,7 +7,7 @@ import { validateRequest, totalOfLines } from '../lib/pcrf.js';
 import { normaliseImage } from '../lib/image.js';
 import { Card, Field, Button, Notice, Badge } from '../components/ui.jsx';
 import PcrfSheet from '../components/PcrfSheet.jsx';
-import SignaturePanel from '../components/SignaturePanel.jsx';
+import SignatureSetup from '../components/SignatureSetup.jsx';
 import * as api from '../lib/backend.js';
 
 let key = 0;
@@ -19,8 +19,6 @@ export default function NewRequest({ user, reloadUser, onSent, go, from }) {
   const [rows, setRows] = useState([]);
   const [approvers, setApprovers] = useState([]);
   const [approverId, setApproverId] = useState('');
-  const [sig, setSig] = useState(null);
-  const [keepSig, setKeepSig] = useState(false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -29,6 +27,7 @@ export default function NewRequest({ user, reloadUser, onSent, go, from }) {
   const input = useRef();
   const today = api.getToday();
   const profileOk = user.designation && user.department;
+  const sig = user.signature_png; // drawn once, kept on the profile; the server signs with it when you click Send
 
   useEffect(() => { api.listApprovers().then((a) => setApprovers(a.filter((x) => x.id !== user.id))).catch((x) => setErr(x.message)); }, [user.id]);
   useEffect(() => {
@@ -71,8 +70,7 @@ export default function NewRequest({ user, reloadUser, onSent, go, from }) {
     if (!v.ok || rows.some((r) => r.reading)) return;
     setBusy(true);
     try {
-      const res = await api.createRequest({ lines, approver_id: approverId, signature: sig, supersedes_id: from?.request.id });
-      if (keepSig && sig !== user.signature_png) { try { await api.updateProfile({ designation: user.designation, department: user.department, signature: sig }); await reloadUser(); } catch { /* the request is sent; saving the signature is optional */ } }
+      const res = await api.createRequest({ lines, approver_id: approverId, supersedes_id: from?.request.id });
       setSent(res.request); onSent();
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   }
@@ -80,7 +78,7 @@ export default function NewRequest({ user, reloadUser, onSent, go, from }) {
   if (sent) return (
     <Card style={{ display: 'grid', gap: 12, maxWidth: 560, margin: '0 auto' }} data-testid="sent">
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', color: C.ok }}><CheckCircle2 aria-hidden /><h1 style={{ fontSize: 22, color: C.ink }}>Sent for approval</h1></div>
-      <p style={{ margin: 0 }}><b>{sent.pcrf_no}</b> for <b className="tabular">{rm(sent.total)}</b> is signed by you and waiting for <b>{sent.approver_name}</b>. {sent.approver_name.split(' ')[0]} has been emailed.</p>
+      <p style={{ margin: 0 }}><b>{sent.pcrf_no}</b> for <b className="tabular">{rm(sent.total)}</b> is signed with your saved signature and waiting for <b>{sent.approver_name}</b>. {sent.approver_name.split(' ')[0]} has been emailed.</p>
       <p style={{ margin: 0, color: C.ink2 }}>When it is approved you will be told. Then download and print the approval pack, take it to Finance for the P.C.V., and upload the P.C.V. here.</p>
       <div className="row-wrap"><Button onClick={() => go('request', sent.id)}>View request</Button><Button kind="ghost" onClick={() => go('home')}>Home</Button></div>
     </Card>);
@@ -88,8 +86,8 @@ export default function NewRequest({ user, reloadUser, onSent, go, from }) {
   return (
     <div style={{ display: 'grid', gap: 16 }}>
       <div><h1 style={{ fontSize: 26 }}>{from ? `Fix and send again (${from.request.pcrf_no})` : 'New petty cash request'}</h1>
-        <p style={{ margin: '4px 0 0', color: C.ink2 }}>Upload your receipts. Tunai fills in the Petty Cash Request Form, you sign it, and it goes to your approver.</p></div>
-      {from && <Notice tone="warn">{from.request.approver_name} rejected {from.request.pcrf_no}: “{from.request.reject_reason}”. Check each receipt, change what is needed, then sign again. The rejected form stays on record.</Notice>}
+        <p style={{ margin: '4px 0 0', color: C.ink2 }}>Upload your receipts. Tunai fills in the Petty Cash Request Form. When you click Send, it is signed with your saved signature and goes to your approver.</p></div>
+      {from && <Notice tone="warn">{from.request.approver_name} rejected {from.request.pcrf_no}: “{from.request.reject_reason}”. Check each receipt, change what is needed, then send it again. The rejected form stays on record.</Notice>}
       {!profileOk && <Notice tone="warn">Add your designation and department in <button onClick={() => go('profile')} style={{ background: 'none', border: 0, padding: 0, color: C.brand, textDecoration: 'underline', fontWeight: 600 }}>Profile</button> first. They are printed on the form next to your signature.</Notice>}
 
       <Card style={{ display: 'grid', gap: 14 }}>
@@ -136,12 +134,13 @@ export default function NewRequest({ user, reloadUser, onSent, go, from }) {
       </Card>
 
       <Card style={{ display: 'grid', gap: 12 }}>
-        <h2 style={{ fontSize: 18 }}>3. Check the form and sign</h2>
+        <h2 style={{ fontSize: 18 }}>3. Check the form and send</h2>
         <PcrfSheet request={request} lines={lines.filter((l) => l.amount || l.receipt_no || l.purpose)} sigs={sheetSigs} preview />
-        <SignaturePanel saved={user.signature_png} onChange={setSig} onSave={setKeepSig} />
-        {tried && v.errors.signature && <span role="alert" style={{ color: C.danger, fontSize: 13 }}>{v.errors.signature}</span>}
+        {profileOk && !sig && <SignatureSetup user={user} reloadUser={reloadUser} />}
+        {sig && <p style={{ margin: 0, color: C.ink2 }} data-testid="sign-on-send">Clicking <b>Send</b> signs this form with your saved signature. <button onClick={() => go('profile')} style={{ background: 'none', border: 0, padding: 0, color: C.brand, textDecoration: 'underline', fontWeight: 600 }}>Change it in Profile</button></p>}
+        {tried && v.errors.signature && <span role="alert" style={{ color: C.danger, fontSize: 13 }}>Create your signature first, then send.</span>}
         {err && <Notice tone="bad">{err}</Notice>}
-        <div><Button onClick={submit} busy={busy} disabled={!profileOk || rows.some((r) => r.reading)}>Sign and send for approval · {rm(total)}</Button></div>
+        <div><Button onClick={submit} busy={busy} disabled={!profileOk || !sig || rows.some((r) => r.reading)}>Send for approval · {rm(total)}</Button></div>
       </Card>
     </div>
   );

@@ -7,7 +7,7 @@ export const Card = ({ children, style, ...p }) => (
 );
 export function Button({ kind = 'primary', busy, children, style, ...p }) {
   const kinds = {
-    primary: { background: C.brand, color: '#fff', border: `1px solid ${C.brand}` },
+    primary: { background: C.brand, color: C.onBrand, border: `1px solid ${C.brand}` },
     ghost: { background: 'transparent', color: C.ink, border: `1px solid ${C.line}` },
     danger: { background: C.danger, color: '#fff', border: `1px solid ${C.danger}` },
   };

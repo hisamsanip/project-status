@@ -70,7 +70,7 @@ export default function App() {
           {page === 'new' && <NewRequest key={arg?.request?.id || 'new'} user={user} reloadUser={loadUser} onSent={reload} go={go} from={arg} />}
           {page === 'requests' && <Requests requests={requests} user={user} go={go} />}
           {page === 'approvals' && user.can_approve && <Approvals user={user} requests={requests} go={go} />}
-          {page === 'request' && <RequestDetail key={arg} id={arg} user={user} summary={summary} reload={reload} go={go} flash={flash} />}
+          {page === 'request' && <RequestDetail key={arg} id={arg} user={user} summary={summary} reload={reload} reloadUser={loadUser} go={go} flash={flash} />}
           {page === 'profile' && <Profile user={user} reloadUser={loadUser} flash={flash} />}
           {page === 'book' && seesBook && <Book entries={entries} reload={reload} go={go} canVoid={isMgr} />}
           {page === 'settings' && isMgr && <Manage user={user} settings={settings} summary={summary} reload={reload} flash={flash} />}

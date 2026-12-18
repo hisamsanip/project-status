@@ -57,8 +57,9 @@ export async function getRequest(id) {
   return { request, lines, sigs, entry };
 }
 export async function listApprovers() { return must(await supabase.rpc('list_approvers')); }
-export const createRequest = ({ lines, approver_id, signature, supersedes_id }) => fn('pcrf', { action: 'create', lines, approver_id, signature, supersedes_id });
-export const decideRequest = ({ id, decision, signature, reason }) => fn('pcrf', { action: 'decide', id, decision, signature, reason });
+// The signature is never sent from the browser: the server signs with the one saved on the person's profile.
+export const createRequest = ({ lines, approver_id, supersedes_id }) => fn('pcrf', { action: 'create', lines, approver_id, supersedes_id });
+export const decideRequest = ({ id, decision, reason }) => fn('pcrf', { action: 'decide', id, decision, reason });
 export async function downloadPcrf(id) {
   const { pdf, file_name } = await fn('pcrf', { action: 'pdf', id });
   const a = document.createElement('a');

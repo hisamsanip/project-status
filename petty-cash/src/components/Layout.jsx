@@ -1,10 +1,11 @@
 import React from 'react';
 import { Home, FilePlus2, ClipboardList, BookOpen, Settings, LogOut, Inbox, UserRound, PenLine } from 'lucide-react';
 import { COLORS as C } from '../lib/colors.js';
+import { Logo } from './Logo.jsx';
 import { isDemo } from '../lib/backend.js';
 
 const Pip = ({ n, corner }) => (
-  <span aria-label={`${n} waiting`} style={{ background: C.amber, color: '#fff', borderRadius: 99, minWidth: 18, height: 18, padding: '0 5px', fontSize: 11, fontWeight: 700, display: 'inline-grid', placeItems: 'center',
+  <span aria-label={`${n} waiting`} style={{ background: C.amber, color: C.onAmber, borderRadius: 99, minWidth: 18, height: 18, padding: '0 5px', fontSize: 11, fontWeight: 700, display: 'inline-grid', placeItems: 'center',
     ...(corner ? { position: 'absolute', top: -6, right: -10 } : {}) }}>{n}</span>
 );
 
@@ -27,15 +28,15 @@ export default function Layout({ user, page, go, onSignOut, isMgr, seesBook, app
       )}
       <header style={{ background: C.card, borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 5 }}>
         <div style={{ maxWidth: 1040, margin: '0 auto', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 16 }}>
-          <button onClick={() => go('home')} aria-label="Tunai home" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left' }}>
-            <div style={{ fontFamily: 'Bricolage Grotesque', fontWeight: 700, fontSize: 22, color: C.brand }}>Tunai</div>
-            <div style={{ fontSize: 11, color: C.ink2, marginTop: -2 }}>Petty cash requests · PFMSB</div>
+          <button onClick={() => go('home')} aria-label="Tunai home" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <Logo size={26} />
+            <span style={{ fontSize: 10, color: C.ink2, letterSpacing: '.14em', textTransform: 'uppercase', fontWeight: 600 }}>Petty cash · PFMSB</span>
           </button>
           <nav className="hide-sm" aria-label="Main" style={{ display: 'flex', gap: 4, marginLeft: 12, flex: 1 }}>
             {tabs.map(({ id, label, Icon, badge }) => (
               <button key={id} onClick={() => go(id)} aria-current={page === id || (id === 'requests' && page === 'request') ? 'page' : undefined}
                 style={{ minHeight: 40, padding: '0 14px', borderRadius: 10, border: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600,
-                  background: page === id ? C.brandSoft : 'transparent', color: page === id ? C.brand2 : C.ink2 }}>
+                  background: page === id || (id === 'requests' && page === 'request') ? C.brand : 'transparent', color: page === id || (id === 'requests' && page === 'request') ? C.onBrand : C.ink2 }}>
                 <Icon size={16} aria-hidden />{label}{badge > 0 && <Pip n={badge} />}
               </button>
             ))}

@@ -7,8 +7,8 @@ decision. It stops where the approval pack is printed and handed to Finance for 
 ![E-sign process flow](./tunai-e-sign-process-flow.png)
 
 ## How signing works
-1. **One-time setup (Profile):** each person enters designation and department and draws a signature once. It is saved on their profile.
-2. **Requestor signs** when sending the form: the saved signature, or a new one drawn on screen. Tunai checks the rules first
+1. **One-time setup (Profile):** each person enters designation and department and draws a signature once. It is saved on their profile and reused for every request.
+2. **Requestor signs by clicking Send:** Tunai applies the saved signature on the server (the page cannot supply one). Tunai checks the rules first
    (profile complete, approver is flagged as an Approver and is not the requestor, each receipt up to RM 250 with the receipt attached).
 3. **Tunai locks the signature as a snapshot:** name, designation, signature image and date/time in UTC+08:00. The approver is emailed
    with a link and also sees the request under *Needs your action*. If the email fails, the request is still sent.

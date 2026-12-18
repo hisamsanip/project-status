@@ -57,8 +57,8 @@ Expected balance afterwards: **RM 4,836.80** of RM 5,000.00, the same as the wor
 The carried-over claim has no request behind it (it was paid before Tunai). New claims only ever come from an approved request.
 
 ## How a request moves (what to expect on the first real one)
-1. Requestor uploads receipts → Tunai fills the form → requestor signs → approver is emailed (and sees it under **Approvals**, with a count on the tab).
-2. Approver signs, or rejects with a reason. A rejected form is kept; the requestor sends a new copy.
+1. Requestor uploads receipts → Tunai fills the form → requestor clicks **Send** (Tunai signs with the signature saved once in Profile) → approver is emailed (and sees it under **Approvals**, with a count on the tab).
+2. Approver clicks **Approve and sign** (same saved signature, no drawing), or rejects with a reason. A rejected form is kept; the requestor sends a new copy.
 3. At approval Tunai makes the **approval pack** (signed PCRF + receipts, one PDF) and files it in SharePoint. The requestor downloads and prints it, and gives it to Finance to get the PCV. Finance is not in Tunai.
 4. Requestor opens the approved request (Home ▸ *Needs your action*, or the link in the approval email) and uses the card **Upload the P.C.V. from Finance**. The amount must equal the approved total. Tunai then: takes the money out of the book, makes **one PDF**
    (signed PCRF + PCV + receipts), files it in the same SharePoint folder, adds the row to the Excel book and tells Seha the balance.
