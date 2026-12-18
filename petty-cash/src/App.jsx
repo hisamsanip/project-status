@@ -9,6 +9,7 @@ import { Card, Notice } from './components/ui.jsx';
 import SignIn from './pages/SignIn.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import NewRequest from './pages/NewRequest.jsx';
+import Approvals, { awaitingMe } from './pages/Approvals.jsx';
 import Requests from './pages/Requests.jsx';
 import RequestDetail from './pages/RequestDetail.jsx';
 import Profile from './pages/Profile.jsx';
@@ -59,7 +60,7 @@ export default function App() {
   const { page, arg } = nav;
   const tab = page === 'request' ? 'requests' : page;
   return (
-    <Layout user={user} page={tab} go={(p) => go(p)} onSignOut={signOut} isMgr={isMgr}>
+    <Layout user={user} page={tab} go={(p) => go(p)} onSignOut={signOut} isMgr={isMgr} approvalCount={user.can_approve ? awaitingMe(requests, user).length : 0}>
       {toast && <Notice tone="ok" style={{ marginBottom: 12 }}>{toast}</Notice>}
       {loadErr && <Notice tone="bad" style={{ marginBottom: 12 }}>{loadErr}</Notice>}
       {!summary ? <div style={{ textAlign: 'center', padding: 40 }}><Loader2 className="spin" /></div> : (
@@ -67,6 +68,7 @@ export default function App() {
           {page === 'home' && <Dashboard user={user} requests={requests} summary={summary} go={go} />}
           {page === 'new' && <NewRequest key={arg?.request?.id || 'new'} user={user} reloadUser={loadUser} onSent={reload} go={go} from={arg} />}
           {page === 'requests' && <Requests requests={requests} user={user} go={go} />}
+          {page === 'approvals' && user.can_approve && <Approvals user={user} requests={requests} go={go} />}
           {page === 'request' && <RequestDetail key={arg} id={arg} user={user} summary={summary} reload={reload} go={go} flash={flash} />}
           {page === 'profile' && <Profile user={user} reloadUser={loadUser} flash={flash} />}
           {page === 'book' && isMgr && <Book entries={entries} reload={reload} go={go} />}

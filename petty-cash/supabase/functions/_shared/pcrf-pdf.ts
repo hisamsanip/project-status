@@ -1,5 +1,6 @@
 // Builds the Petty Cash Request Form (PCRF) as a PDF, and the "payment pack": PCRF + PCV + every receipt in one file.
 // The same code makes the preview, the signed form and the pack, so there is one layout to maintain.
+import { LOGO_B64, LOGO_ASPECT } from './logo.ts';
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'https://esm.sh/pdf-lib@1.17.1';
 
 type Req = Record<string, any>;
@@ -37,13 +38,17 @@ export async function buildPcrf(request: Req, lines: Req[], sigs: Req[], opts: {
   const box = (x: number, y: number, w: number, h: number, fill?: ReturnType<typeof rgb>) =>
     page.drawRectangle({ x, y, width: w, height: h, borderColor: LINE, borderWidth: 0.7, color: fill });
 
-  // header
-  txt('PR1MA FACILITIES MANAGEMENT SDN BHD', M, H - 50, { font: bold, size: 11 });
-  ['Level 3, Block F, No. 2, Jalan PJU 1A/7A, Oasis Square,', 'Oasis Damansara, 47301 Petaling Jaya, Selangor'].forEach((l, i) => txt(l, M, H - 63 - i * 10, { size: 8, color: GREY }));
+  // header: logo icon, then company name and address
+  const logoW = 40, logoH = logoW * LOGO_ASPECT;
+  const logo = await pdf.embedPng(Uint8Array.from(atob(LOGO_B64), (c) => c.charCodeAt(0)));
+  page.drawImage(logo, { x: M, y: H - 36 - logoH, width: logoW, height: logoH });
+  const hx = M + logoW + 10;
+  txt('PR1MA FACILITIES MANAGEMENT SDN BHD', hx, H - 50, { font: bold, size: 11 });
+  ['Level 3, Block F, No. 2, Jalan PJU 1A/7A, Oasis Square,', 'Oasis Damansara, 47301 Petaling Jaya, Selangor'].forEach((l, i) => txt(l, hx, H - 63 - i * 10, { size: 8, color: GREY }));
   txt('PETTY CASH REQUEST FORM', W - M, H - 50, { font: bold, size: 14, right: true });
   txt(request.pcrf_no, W - M, H - 66, { size: 10, right: true, color: GREY });
   if (opts.preview) txt('PREVIEW - not sent yet', W - M, H - 80, { size: 9, right: true, font: bold, color: rgb(0.75, 0.15, 0.1) });
-  page.drawLine({ start: { x: M, y: H - 96 }, end: { x: W - M, y: H - 96 }, thickness: 1, color: INK });
+  page.drawLine({ start: { x: M, y: H - 100 }, end: { x: W - M, y: H - 100 }, thickness: 1, color: INK });
 
   // who / when
   let y = H - 120;

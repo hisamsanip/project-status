@@ -58,7 +58,7 @@ export function nextAction(req, userId) {
       return req.approver_id === userId ? { who: 'you', label: 'Review and sign', key: 'decide' }
         : { who: req.approver_name, label: 'Waiting for ' + req.approver_name, key: 'wait' };
     case STATUS.APPROVED:
-      return mine ? { who: 'you', label: 'Take the signed form to Finance, then upload the PCV', key: 'pcv' } : { who: req.requestor_name, label: 'Waiting for the PCV', key: 'wait' };
+      return mine ? { who: 'you', label: 'Upload the PCV from Finance', key: 'pcv' } : { who: req.requestor_name, label: 'Waiting for the PCV', key: 'wait' };
     case STATUS.PCV:
       return mine ? { who: 'you', label: 'Confirm you received the cash', key: 'ack' } : { who: req.requestor_name, label: 'Waiting for cash acknowledgement', key: 'wait' };
     case STATUS.REJECTED:

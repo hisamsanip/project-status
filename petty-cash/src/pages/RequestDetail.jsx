@@ -126,9 +126,14 @@ function Decide({ r, user, done }) {
   );
 }
 
+// Loose name match: same words in any order, ignoring case, BIN/BINTI and punctuation.
+const nameWords = (n) => String(n || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((w) => w && !['bin', 'binti', 'bte', 'b', 'a/l', 'al', 'ap'].includes(w));
+function sameName(a, b) { const x = nameWords(a), y = nameWords(b); if (!x.length || !y.length) return true; const [s, l] = x.length <= y.length ? [x, y] : [y, x]; return s.every((w) => l.includes(w)); }
+
 function PcvForm({ r, user, summary, done }) {
   const [file, setFile] = useState(null);
   const [f, setF] = useState({ pcv_ref: '', pcv_date: '', pcv_amount: '' });
+  const [payTo, setPayTo] = useState('');
   const [reading, setReading] = useState(false);
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
@@ -141,7 +146,7 @@ function PcvForm({ r, user, summary, done }) {
     setNote(''); setReading(true);
     try {
       const up = await api.uploadFile(await normaliseImage(file0)); setFile(up);
-      try { const x = await api.extractPcv(up.path, file0.name, { total: Number(r.total) }); setF({ pcv_ref: x.pcv_ref || '', pcv_date: x.pcv_date || '', pcv_amount: x.amount ? Number(x.amount).toFixed(2) : '' }); }
+      try { const x = await api.extractPcv(up.path, file0.name, { total: Number(r.total), payTo: r.requestor_name }); setPayTo(x.pay_to || ''); setF({ pcv_ref: x.pcv_ref || '', pcv_date: x.pcv_date || '', pcv_amount: x.amount ? Number(x.amount).toFixed(2) : '' }); }
       catch (x) { setNote(x.message); }
     } catch (x) { setNote(x.message); } finally { setReading(false); }
   }
@@ -161,6 +166,7 @@ function PcvForm({ r, user, summary, done }) {
       </div>
       <input ref={input} data-testid="pcv-input" type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,image/*,application/pdf" style={{ display: 'none' }} onChange={(ev) => { pick(ev.target.files[0]); ev.target.value = ''; }} />
       {note && <Notice tone="warn">{note}</Notice>}
+      {payTo && !sameName(payTo, r.requestor_name) && <Notice tone="warn">The voucher is made out to “{payTo}”, but this request is from {r.requestor_name}. Check that it is the right voucher.</Notice>}
       {low && <Notice tone="warn">Petty cash left is {rm(summary.cashInHand)}, less than this request. Ask Finance for a top-up first.</Notice>}
       <div className="grid2">
         <Field label="P.C.V. number" id="pr" error={tried ? v.errors.pcv_ref : undefined}><input id="pr" value={f.pcv_ref} onChange={(e) => setF({ ...f, pcv_ref: e.target.value })} /></Field>

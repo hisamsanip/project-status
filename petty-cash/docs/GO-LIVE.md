@@ -6,7 +6,8 @@ Do these in order. Nothing is sent anywhere until step 7. **Secrets are typed by
 |---|---|---|---|
 | 1 | Supabase: pick or create the project, then run `migration_001_petty_cash.sql`, then `migration_002_pcrf_signing.sql` (in that order) | You or Claude (connector) | `select count(*) from petty_cash_settings` returns 1 and `petty_cash_requests` exists |
 | 2 | Auth ▸ URL Configuration: Site URL and Redirect URLs = the live web address | You | Sign-in link opens the live site |
-| 3 | Secrets (Edge Functions ▸ Secrets): `ANTHROPIC_API_KEY`, `FLOW_URL`, `FLOW_KEY`, `NOTION_TOKEN`, `NOTION_SEHA_DATABASE_ID`. For approver emails also `RESEND_API_KEY`, `MAIL_FROM` (a sender your Resend account has verified) and `APP_URL` (the live web address, no trailing slash) | You | The five are listed. Without the email three, approvers are not emailed and only see requests in the app |
+| 3 | Secrets (Edge Functions ▸ Secrets): `ANTHROPIC_API_KEY`, `FLOW_URL`, `FLOW_KEY`, `NOTION_TOKEN`, `NOTION_SEHA_DATABASE_ID`. For emails (sent through **Resend**) also `RESEND_API_KEY`, `MAIL_FROM` (e.g. `Tunai <tunai@your-domain>`) and `APP_URL` (the live web address, no trailing slash) | You | The five are listed. Without the Resend three, nobody is emailed; approvers still see requests under **Approvals** |
+| 3a | Resend: add your sending domain under Domains, add the DNS records Resend shows, wait for *Verified*, then create an API key (sending access) | You or IT | Domain shows Verified. Until then Resend only delivers to your own account address, so approvers would not get emails |
 | 4 | Deploy `extract-voucher`, `pcrf` and `pcv` | Claude (connector) | All three show *Active* |
 | 5 | Build the Power Automate flow (`docs/power-automate-flow.md`) | You or IT | Its one-minute test passes |
 | 6 | Create Seha's Notion inbox (`docs/notion-seha-inbox.md`) and teach Seha | You + Claude | A test page appears |
@@ -33,18 +34,18 @@ Expected balance afterwards: **RM 4,836.80** of RM 5,000.00, the same as the wor
 The carried-over claim has no request behind it (it was paid before Tunai). New claims only ever come from an approved request.
 
 ## How a request moves (what to expect on the first real one)
-1. Requestor uploads receipts → Tunai fills the form → requestor signs → approver is emailed (and sees it under *Needs your action*).
+1. Requestor uploads receipts → Tunai fills the form → requestor signs → approver is emailed (and sees it under **Approvals**, with a count on the tab).
 2. Approver signs, or rejects with a reason. A rejected form is kept; the requestor sends a new copy.
 3. Outside Tunai: the requestor takes the signed PCRF to Finance and gets the PCV. Finance is not in Tunai.
-4. Requestor uploads the PCV. The amount must equal the approved total. Tunai then: takes the money out of the book, makes **one PDF**
+4. Requestor opens the approved request (Home ▸ *Needs your action*, or the link in the approval email) and uses the card **Upload the P.C.V. from Finance**. The amount must equal the approved total. Tunai then: takes the money out of the book, makes **one PDF**
    (signed PCRF + PCV + receipts), files it in SharePoint, adds the row to the Excel book and tells Seha the balance.
 5. Cash is released. The requestor taps *I received RM x*. The request is **Closed** and Seha gets a second note.
 
 ## Known limits
 * The reading step can misread a poor photo, so the person always checks every field.
 * One receipt per file. A file with several receipts is read as the first one. A form holds up to 7 receipts.
-* The Finance PCV has not been seen yet, so its reading is a first guess. Share a sample PCV to tune it. The person can always type the three fields.
-* The form header uses text. Add the PFMSB logo file to put it on the PDF.
+* The PCV reading was tuned from one sample (PC No, top Date as dd-mm-yyyy, TOTAL PAYMENT, Pay to). It has not been run on a real file yet, so check the first few. It warns if *Pay to* is not the requestor. The person can always retype the fields.
+* The PCV's own *Received by* box is replaced by the **I received RM x** tap in Tunai.
 * Voiding a top-up that has no reference cannot find its Excel row. The flow emails Finance to fix it by hand.
 * Staff who forget their password: an administrator re-invites them from the Supabase dashboard. A branded reset page can be added later.
 * iPhone photos are shrunk to JPEG in the browser. If one cannot be shrunk it is sent as it is and shows in the pack as a note page, with the file kept in Tunai.

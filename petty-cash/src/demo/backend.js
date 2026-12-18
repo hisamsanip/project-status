@@ -74,7 +74,7 @@ export async function extractPcv(path, fileName, hint = {}) {
   if (/blur|bad|unread/i.test(fileName)) throw new Error('Could not read this file. Retype the details below, or upload a clearer photo.');
   const prefix = (fileName.match(/^(\d{6,})/) || [])[1];
   const total = hint.total ?? 0;
-  return { pcv_date: today, pcv_ref: prefix || '9220003' + (pcvIx++ % 10), amount: /wrong/i.test(fileName) ? Math.max(total - 10, 1) : total, confidence: { date: 0.95, pcv_ref: 0.9, amount: 0.97 } };
+  return { pcv_date: today, pcv_ref: prefix || '9220003' + (pcvIx++ % 10), pay_to: /other/i.test(fileName) ? 'Someone Else' : hint.payTo || '', amount_words: '', amount: /wrong/i.test(fileName) ? Math.max(total - 10, 1) : total, confidence: { date: 0.95, pcv_ref: 0.9, pay_to: 0.9, amount: 0.97 } };
 }
 export async function fileUrl() { return null; }
 

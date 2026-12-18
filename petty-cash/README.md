@@ -5,7 +5,7 @@ Finance issues the **PCV** (outside Tunai), and when the requestor uploads the P
 files one PDF pack in SharePoint and tells Seha the balance. The requestor confirms the cash to close the request.
 
 ```
-receipts ─▶ extract-voucher (Claude reads) ─▶ requestor checks ─▶ signs ─▶ pcrf (create_pcrf) ─▶ approver emailed
+receipts ─▶ extract-voucher (Claude reads) ─▶ requestor checks ─▶ signs ─▶ pcrf (create_pcrf) ─▶ approver emailed via Resend
 approver signs / rejects (decide_pcrf)  ──▶  Approved
             ... requestor gets the PCV from Finance, manually ...
 PCV upload ─▶ pcv (post_pcv: RM matches total, no overspend) ─▶ pack PDF (PCRF + PCV + receipts)

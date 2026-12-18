@@ -11,11 +11,18 @@ Return ONLY a JSON object, no prose, with exactly these keys:
 "confidence":{"date":0-1,"receipt_no":0-1,"amount":0-1,"merchant":0-1}}
 Rules: never guess. If a field is not clearly visible, use "" (or 0 for amount) and a confidence of 0. Dates are day/month/year in Malaysia: convert carefully to YYYY-MM-DD.
 If the file has several receipts, read only the first and say so in purpose.`;
-const PCV = `You read a petty cash voucher (P.C.V.) issued by the Finance department of a Malaysian company.
+const PCV = `You read a "PETTY CASH VOUCHER" issued by the Finance department of PR1MA Facilities Management Sdn Bhd (PFMSB), a Malaysian company.
 Return ONLY a JSON object, no prose, with exactly these keys:
-{"pcv_date":"YYYY-MM-DD or empty","pcv_ref":"the P.C.V. / voucher number printed on the voucher","amount":number (total paid in RM, no currency symbol),
-"confidence":{"date":0-1,"pcv_ref":0-1,"amount":0-1}}
-Rules: never guess. If a field is not clearly visible, use "" (or 0 for amount) and a confidence of 0. Dates are day/month/year in Malaysia: convert carefully to YYYY-MM-DD.`;
+{"pcv_ref":"the number after 'PC No' near the top (about 8 digits, e.g. 92200015)",
+"pcv_date":"the date after 'Date' near the top, which is dd-mm-yyyy, converted to YYYY-MM-DD",
+"pay_to":"the name after 'Pay to'",
+"amount":number (the 'TOTAL PAYMENT' in RM, no currency symbol),
+"amount_words":"the line after 'RINGGIT MALAYSIA' (the total in words), or empty",
+"confidence":{"pcv_ref":0-1,"date":0-1,"pay_to":0-1,"amount":0-1}}
+Rules:
+- The amount is the TOTAL PAYMENT. Do not use the figures inside the Account Code column (such as 'Amount:250.00'), and do not use line amounts unless there is a single line and no total.
+- Ignore the e-signature stamps and their timestamps (UTC+08:00); they are not the voucher date.
+- Never guess. If a field is not clearly visible, use "" (or 0 for amount) and a confidence of 0.`;
 
 const b64 = (buf: ArrayBuffer) => { let s = ''; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 
@@ -57,7 +64,7 @@ Deno.serve(async (req) => {
     const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : '');
     const amount = Number.isFinite(num) ? num : 0;
     console.log('extract ok', user.id, kind ?? 'receipt', mime, 'amount', amount);
-    if (isPcv) return json({ pcv_date: day(p.pcv_date), pcv_ref: String(p.pcv_ref ?? '').trim(), amount, confidence: p.confidence ?? {} });
+    if (isPcv) return json({ pcv_date: day(p.pcv_date), pcv_ref: String(p.pcv_ref ?? '').replace(/\s+/g, ''), pay_to: String(p.pay_to ?? '').trim(), amount, amount_words: String(p.amount_words ?? '').trim(), confidence: p.confidence ?? {} });
     return json({ receipt_date: day(p.receipt_date), receipt_no: String(p.receipt_no ?? '').trim(), merchant: String(p.merchant ?? '').trim(), amount,
       purpose: String(p.purpose ?? '').trim(), confidence: p.confidence ?? {} });
   } catch (e) { console.error('extract-voucher', e); return json({ error: 'Could not read this file. Retype the details, or upload a clearer photo.' }, 500); }

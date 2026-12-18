@@ -1,3 +1,4 @@
+import { LOGO_PNG } from '../lib/logo.js';
 import React from 'react';
 import { COLORS as C } from '../lib/colors.js';
 import { rm, fmtDate } from '../lib/format.js';
@@ -18,8 +19,10 @@ export default function PcrfSheet({ request, lines, sigs = [], preview }) {
   return (
     <div data-testid="pcrf-sheet" style={{ background: '#fff', color: '#1a1a1a', border: `1px solid ${C.line}`, borderRadius: 8, padding: 'clamp(12px,3vw,28px)', fontSize: 13, position: 'relative', overflow: 'hidden' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, borderBottom: '1.5px solid #1a1a1a', paddingBottom: 10 }}>
-        <div><div style={{ fontWeight: 700 }}>PR1MA FACILITIES MANAGEMENT SDN BHD</div>
-          <div style={{ fontSize: 11, color: '#555' }}>Level 3, Block F, No. 2, Jalan PJU 1A/7A, Oasis Square,<br />Oasis Damansara, 47301 Petaling Jaya, Selangor</div></div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <img src={LOGO_PNG} alt="PFMSB logo" width={40} style={{ height: 'auto' }} />
+          <div><div style={{ fontWeight: 700 }}>PR1MA FACILITIES MANAGEMENT SDN BHD</div>
+            <div style={{ fontSize: 11, color: '#555' }}>Level 3, Block F, No. 2, Jalan PJU 1A/7A, Oasis Square,<br />Oasis Damansara, 47301 Petaling Jaya, Selangor</div></div></div>
         <div style={{ textAlign: 'right' }}><div style={{ fontWeight: 700, fontSize: 16 }}>PETTY CASH REQUEST FORM</div>
           <div style={{ color: '#555' }}>{request.pcrf_no || '(not numbered yet)'}</div>{preview && <div style={{ color: '#b3261e', fontWeight: 700 }}>PREVIEW · not sent yet</div>}</div>
       </div>

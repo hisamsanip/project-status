@@ -1,13 +1,19 @@
 import React from 'react';
-import { Home, FilePlus2, ClipboardList, BookOpen, Settings, LogOut, Inbox, UserRound } from 'lucide-react';
+import { Home, FilePlus2, ClipboardList, BookOpen, Settings, LogOut, Inbox, UserRound, PenLine } from 'lucide-react';
 import { COLORS as C } from '../lib/colors.js';
 import { isDemo } from '../lib/backend.js';
 
-export default function Layout({ user, page, go, onSignOut, isMgr, children }) {
+const Pip = ({ n, corner }) => (
+  <span aria-label={`${n} waiting`} style={{ background: C.amber, color: '#fff', borderRadius: 99, minWidth: 18, height: 18, padding: '0 5px', fontSize: 11, fontWeight: 700, display: 'inline-grid', placeItems: 'center',
+    ...(corner ? { position: 'absolute', top: -6, right: -10 } : {}) }}>{n}</span>
+);
+
+export default function Layout({ user, page, go, onSignOut, isMgr, approvalCount = 0, children }) {
   const tabs = [
     { id: 'home', label: 'Home', Icon: Home },
     { id: 'new', label: 'New request', Icon: FilePlus2 },
     { id: 'requests', label: 'Requests', Icon: ClipboardList },
+    ...(user.can_approve ? [{ id: 'approvals', label: 'Approvals', Icon: PenLine, badge: approvalCount }] : []),
     ...(isMgr ? [{ id: 'book', label: 'Book', Icon: BookOpen }, { id: 'settings', label: 'Manage', Icon: Settings }] : []),
     ...(isDemo ? [{ id: 'outbox', label: 'Outbox', Icon: Inbox }] : []),
   ];
@@ -25,11 +31,11 @@ export default function Layout({ user, page, go, onSignOut, isMgr, children }) {
             <div style={{ fontSize: 11, color: C.ink2, marginTop: -2 }}>Petty cash requests · PFMSB</div>
           </button>
           <nav className="hide-sm" aria-label="Main" style={{ display: 'flex', gap: 4, marginLeft: 12, flex: 1 }}>
-            {tabs.map(({ id, label, Icon }) => (
+            {tabs.map(({ id, label, Icon, badge }) => (
               <button key={id} onClick={() => go(id)} aria-current={page === id || (id === 'requests' && page === 'request') ? 'page' : undefined}
                 style={{ minHeight: 40, padding: '0 14px', borderRadius: 10, border: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600,
                   background: page === id ? C.brandSoft : 'transparent', color: page === id ? C.brand2 : C.ink2 }}>
-                <Icon size={16} aria-hidden />{label}
+                <Icon size={16} aria-hidden />{label}{badge > 0 && <Pip n={badge} />}
               </button>
             ))}
           </nav>
@@ -44,10 +50,10 @@ export default function Layout({ user, page, go, onSignOut, isMgr, children }) {
       </header>
       <main style={{ maxWidth: 1040, margin: '0 auto', padding: 16 }}>{children}</main>
       <nav aria-label="Main (phone)" className="tabbar" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, background: C.card, borderTop: `1px solid ${C.line}`, display: 'flex', paddingBottom: 'env(safe-area-inset-bottom)', zIndex: 6 }}>
-        {tabs.map(({ id, label, Icon }) => (
+        {tabs.map(({ id, label, Icon, badge }) => (
           <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}
             style={{ flex: 1, minHeight: 60, minWidth: 0, border: 0, background: 'transparent', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontSize: 11, fontWeight: 600, color: page === id ? C.brand : C.ink2 }}>
-            <Icon size={20} aria-hidden />{label}
+            <span style={{ position: 'relative', display: 'inline-flex' }}><Icon size={20} aria-hidden />{badge > 0 && <Pip n={badge} corner />}</span>{label}
           </button>
         ))}
       </nav>
